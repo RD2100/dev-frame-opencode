@@ -2486,6 +2486,12 @@ def _redact_str(text: str) -> str:
         )
     for field in ("paragraph", "matched_text", "text_span"):
         text = _re.sub(
+            rf"({field})\s*[:=]\s*.+",
+            rf"\1: [REDACTED]",
+            text,
+            flags=_re.IGNORECASE,
+        )
+        text = _re.sub(
             rf'("{field}")\s*:\s*"[^"]*"',
             rf'\1: "[REDACTED]"',
             text,
@@ -2505,7 +2511,13 @@ def _deep_redact(obj):
     Replaces values of known sensitive keys with '[REDACTED]'.
     Also applies _redact_str to all string values to catch embedded patterns.
     """
-    _SENSITIVE_KEYS = {"paragraph_text", "writelab_token"}
+    _SENSITIVE_KEYS = {
+        "paragraph_text",
+        "writelab_token",
+        "paragraph",
+        "matched_text",
+        "text_span",
+    }
     if isinstance(obj, dict):
         out = {}
         for k, v in obj.items():
@@ -2584,7 +2596,8 @@ def _scan_paper_sensitive_text(text: str, path: str) -> list[dict[str, str]]:
         if pattern.search(text):
             findings.append({"path": path, "rule": rule_name})
     labeled_pattern = _re.compile(
-        r"\b(?:paragraph_text|writelab_token)\b[ \t]*[:=][ \t]*(?P<value>[^,\n;`}{]+)",
+        r"\b(?:paragraph_text|writelab_token|paragraph|matched_text|text_span)\b"
+        r"[ \t]*[:=][ \t]*(?P<value>[^,\n;`}{]+)",
         _re.IGNORECASE,
     )
     for match in labeled_pattern.finditer(text):

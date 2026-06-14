@@ -79,6 +79,15 @@ class TestRedactStrJsonPatterns:
         assert "raw leak" not in result
         assert "key-123" not in result
 
+    def test_writelab_payload_simple_patterns(self):
+        """Should redact WriteLab payload fields outside strict JSON dumps."""
+        text = "matched_text=raw match\ntext_span: raw span\nparagraph: raw paragraph"
+        result = _redact_str(text)
+        assert "raw match" not in result
+        assert "raw span" not in result
+        assert "raw paragraph" not in result
+        assert result.count("[REDACTED]") == 3
+
 
 # ===========================================================================
 # TestDeepRedact — A18B L2
@@ -98,6 +107,19 @@ class TestDeepRedact:
         result = _deep_redact(obj)
         assert result["writelab_token"] == "[REDACTED]"
         assert result["name"] == "test"
+
+    def test_writelab_payload_keys(self):
+        obj = {
+            "paragraph": "raw paper paragraph",
+            "matched_text": "raw matched text",
+            "text_span": "raw span",
+            "status": "needs_more_evidence",
+        }
+        result = _deep_redact(obj)
+        assert result["paragraph"] == "[REDACTED]"
+        assert result["matched_text"] == "[REDACTED]"
+        assert result["text_span"] == "[REDACTED]"
+        assert result["status"] == "needs_more_evidence"
 
     def test_nested_dict(self):
         obj = {"data": {"paragraph_text": "deep secret", "other": "safe"}}

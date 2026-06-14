@@ -379,6 +379,84 @@ class TestA26SensitivePayloadGuard:
         assert "token-secret-123" not in stdout
         assert "token-secret-123" not in stderr
 
+    def test_audit_json_rejects_unredacted_ledger_paragraph_payload(self, tmp_path):
+        run_id = "a26-sensitive-ledger-paragraph"
+        run_dir, state = _make_run_dir(tmp_path, run_id)
+        _write_json(run_dir / "closeout-report.json", {"v": 1, "run_id": run_id})
+        (run_dir / "closeout-report.md").write_text("# R", encoding="utf-8")
+        ledger_dir = tmp_path / "ledger"
+        ledger_dir.mkdir()
+        state["ledger_dir"] = str(ledger_dir)
+        _write_json(run_dir / "state.json", state)
+        _write_json(ledger_dir / f"{state['task_id']}_{run_id}.json", {
+            "issues": [{
+                "issue_id": "wl-paragraph-leak",
+                "evidence": {"paragraph": "raw manuscript paragraph from ledger"},
+            }],
+        })
+
+        result, stdout, stderr = self._invoke_existing_run(
+            tmp_path, run_id, extra_args=["--json"],
+        )
+
+        assert result.exit_code == 1
+        parsed = json.loads(stdout)
+        assert parsed["failure_type"] == "sensitive_payload_detected"
+        assert parsed["sensitive_findings"][0]["path"] == "ledger.json"
+        assert "raw manuscript paragraph from ledger" not in stdout
+        assert "raw manuscript paragraph from ledger" not in stderr
+
+    def test_audit_rejects_closeout_decision_note_with_raw_paragraph(self, tmp_path):
+        run_id = "a26-sensitive-decision-note"
+        run_dir, state = _make_run_dir(tmp_path, run_id)
+        _write_json(run_dir / "closeout-report.json", {
+            "v": 1,
+            "run_id": run_id,
+            "decision": {
+                "status": "human_required",
+                "note": "paragraph_text: raw decision paragraph",
+            },
+        })
+        (run_dir / "closeout-report.md").write_text("# R", encoding="utf-8")
+        _write_json(run_dir / "state.json", state)
+
+        result, stdout, stderr = self._invoke_existing_run(tmp_path, run_id)
+
+        assert result.exit_code == 1
+        assert not list(run_dir.glob("audit-bundle-*.zip"))
+        combined = stdout + stderr
+        assert "Sensitive paper payload detected" in combined
+        assert "raw decision paragraph" not in combined
+
+    def test_audit_json_rejects_closeout_writelab_matched_payload(self, tmp_path):
+        run_id = "a26-sensitive-closeout-writelab"
+        run_dir, state = _make_run_dir(tmp_path, run_id)
+        _write_json(run_dir / "closeout-report.json", {
+            "v": 1,
+            "run_id": run_id,
+            "reviewer_pack": {
+                "evidence": {
+                    "matched_text": "raw WriteLab match",
+                    "text_span": "raw WriteLab span",
+                },
+            },
+        })
+        (run_dir / "closeout-report.md").write_text("# R", encoding="utf-8")
+        _write_json(run_dir / "state.json", state)
+
+        result, stdout, stderr = self._invoke_existing_run(
+            tmp_path, run_id, extra_args=["--json"],
+        )
+
+        assert result.exit_code == 1
+        parsed = json.loads(stdout)
+        assert parsed["failure_type"] == "sensitive_payload_detected"
+        assert parsed["sensitive_findings"][0]["path"] == "closeout-report.json"
+        assert "raw WriteLab match" not in stdout
+        assert "raw WriteLab span" not in stdout
+        assert "raw WriteLab match" not in stderr
+        assert "raw WriteLab span" not in stderr
+
 
 # ---------------------------------------------------------------------------
 # 6. File-size limit warnings
