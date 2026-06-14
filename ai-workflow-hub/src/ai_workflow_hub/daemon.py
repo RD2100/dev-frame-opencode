@@ -71,17 +71,34 @@ def _daemon_write_execution_authorized(task: dict[str, Any]) -> tuple[bool, str]
     if risk == "high":
         return False, "daemon coding execution blocked: high risk requires human gate"
 
-    if task.get("daemon_write_authorized") is True:
-        return True, ""
-
     auth = task.get("daemon_authorization")
     if isinstance(auth, dict):
-        if (
-            auth.get("preflight_status") == "pass"
-            and auth.get("allow_write_execution") is True
-            and auth.get("human_gate_ref")
-        ):
-            return True, ""
+        if auth.get("preflight_status") != "pass":
+            return False, "daemon authorization preflight_status must be pass"
+        if auth.get("allow_write_execution") is not True:
+            return False, "daemon authorization must allow write execution"
+        if not str(auth.get("human_gate_ref", "")).strip():
+            return False, "daemon authorization requires human_gate_ref"
+        if auth.get("task_id") != task.get("id"):
+            return False, "daemon authorization task_id mismatch"
+        if auth.get("project_id") != task.get("project_id"):
+            return False, "daemon authorization project_id mismatch"
+        if auth.get("workflow_type") != "coding":
+            return False, "daemon authorization workflow_type must be coding"
+        if auth.get("source") != "daemon_preflight":
+            return False, "daemon authorization source must be daemon_preflight"
+        expires_at = str(auth.get("expires_at", "")).strip()
+        if not expires_at:
+            return False, "daemon authorization requires expires_at"
+        try:
+            expires = datetime.fromisoformat(expires_at.replace("Z", "+00:00"))
+            if expires.tzinfo is None:
+                expires = expires.replace(tzinfo=timezone.utc)
+        except ValueError:
+            return False, "daemon authorization expires_at is invalid"
+        if expires <= datetime.now(timezone.utc):
+            return False, "daemon authorization expired"
+        return True, ""
 
     return False, "daemon coding execution requires explicit write authorization"
 
