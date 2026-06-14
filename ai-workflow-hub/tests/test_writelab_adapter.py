@@ -25,6 +25,7 @@ FIXTURES_DIR = Path(__file__).parent / ".." / "src" / "ai_workflow_hub" / "conte
 EXPR_FIXTURE = FIXTURES_DIR / "mock_expression_results.json"
 PARA_FIXTURE = FIXTURES_DIR / "mock_paragraph_results.json"
 ZIP_FIXTURE = FIXTURES_DIR / "mock_handoff.zip"
+MANIFEST_FIXTURE = FIXTURES_DIR / "mock_manifest.json"
 
 # Import adapter
 from ai_workflow_hub.context_layer.adapters.writelab_adapter import (
@@ -261,6 +262,12 @@ class TestConvertParagraphResults:
 # TestConvertHandoffZip
 # ===========================================================================
 class TestConvertHandoffZip:
+
+    def test_zip_manifest_matches_tracked_fixture(self):
+        tracked_manifest = json.loads(MANIFEST_FIXTURE.read_text(encoding="utf-8"))
+        with zipfile.ZipFile(ZIP_FIXTURE, "r") as zf:
+            zipped_manifest = json.loads(zf.read("manifest.json"))
+        assert zipped_manifest == tracked_manifest
 
     def test_basic_conversion(self):
         manifest = convert_handoff_zip(ZIP_FIXTURE)

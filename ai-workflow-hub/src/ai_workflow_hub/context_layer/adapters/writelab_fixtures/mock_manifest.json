@@ -11,28 +11,28 @@
   "files": [
     {
       "path": "diagnosis/expression_results.json",
-      "sha256": "6be0eca2593a5879800abec6b4ab6d60a611cd142d5aa787574300c8cd83d226",
-      "size_bytes": 4088
+      "sha256": "c7fbdc576399b3aecfd4da60886d1425e27dfe16a6fcad2b5d6fcf6df42341e3",
+      "size_bytes": 4219
     },
     {
       "path": "diagnosis/paragraph_results.json",
-      "sha256": "dcc71f8f6136ebe6f246d23915b6dade3078bb3d31596cd27d359a1141752dec",
-      "size_bytes": 4999
+      "sha256": "c1be46d34cb81f4e9c8f1c5faea75bc11c48da8bccbb410edbf3b614df9efcab",
+      "size_bytes": 5144
     },
     {
       "path": "evidence/statistics.json",
-      "sha256": "eb475ba9b84d201a253e5ba5023a896f8134f1a507615cc2fb23eb7ecdc8433c",
-      "size_bytes": 88
+      "sha256": "b14734bd9c0ab65bc825e647c9aef0ab9989fdf2bef65d138986678ddd4ef093",
+      "size_bytes": 70
     },
     {
       "path": "evidence/highlighted_text.json",
-      "sha256": "3f2add1b34a8fca7da1b05b3b82d752fbf74a921d356989cf87f3eac83cf1081",
-      "size_bytes": 84
+      "sha256": "ccd73c821058a69d5fb00159f22cea93c9d522706b2bce41c9695735f448bead",
+      "size_bytes": 80
     },
     {
       "path": "rules/applied_rules.yaml",
-      "sha256": "7d623d46ac94f96340a01295b5eb7d16157bd3e5dfdfd90ffd6e7434fb8ae3f7",
-      "size_bytes": 109
+      "sha256": "a877b83f9b70484137d2d65558cef7f48d1b46bc53a05b0a48fa035ec36dbe91",
+      "size_bytes": 122
     }
   ]
 }
