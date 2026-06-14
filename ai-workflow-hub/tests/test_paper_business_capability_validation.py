@@ -8,11 +8,14 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from unittest.mock import patch
 
+import jsonschema
 from typer.testing import CliRunner
 
 from ai_workflow_hub.cli import (
     app,
+    _build_paper_business_validation_report,
     _build_paper_reviewer_pack,
     _deep_redact,
     _paper_is_final_acceptance,
@@ -21,9 +24,12 @@ from ai_workflow_hub.cli import (
 
 runner = CliRunner()
 REPO_ROOT = Path(__file__).resolve().parents[1]
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
 TESTS = REPO_ROOT / "tests"
+REPORT_SCHEMA = PROJECT_ROOT / "schemas" / "paper_business_validation_report.schema.json"
 
 BUSINESS_COMMANDS = (
+    "business-validate",
     "create",
     "run",
     "go",
@@ -79,6 +85,11 @@ OFFLINE_EVIDENCE_MATRIX = {
 }
 
 
+def _load_report_schema() -> dict:
+    assert REPORT_SCHEMA.exists(), f"missing schema: {REPORT_SCHEMA}"
+    return json.loads(REPORT_SCHEMA.read_text(encoding="utf-8"))
+
+
 def _read_test(name: str) -> str:
     path = TESTS / name
     assert path.exists(), f"missing evidence test file: {name}"
@@ -92,6 +103,90 @@ def test_paper_business_commands_are_user_visible():
     assert "Paper review workflow" in result.output
     for command in BUSINESS_COMMANDS:
         assert command in result.output
+
+
+def test_business_validation_report_matches_machine_schema():
+    report = _build_paper_business_validation_report(
+        generated_at="2026-06-15T00:00:00+00:00",
+    )
+
+    jsonschema.validate(instance=report, schema=_load_report_schema())
+    assert report["validation_mode"] == "synthetic_offline"
+    assert report["candidate_status"] == "BUSINESS_CAPABILITY_VALIDATION_CANDIDATE"
+    assert report["runtime_authorization_required_for_real_content"] is True
+    assert report["command_chain"] == [
+        "paper create",
+        "paper run",
+        "paper go",
+        "paper resume",
+        "paper status",
+        "paper list",
+        "paper ledger",
+        "paper evidence",
+        "paper validate",
+        "paper report",
+        "paper audit",
+        "paper verify",
+        "paper checkpoint",
+        "paper verify-chain",
+    ]
+    assert report["privacy_boundary"]["contains_real_paper_full_text"] is False
+    assert report["privacy_boundary"]["contains_live_writelab_payload"] is False
+    assert report["final_acceptance_boundary"][
+        "candidate_evidence_is_final_acceptance"
+    ] is False
+    assert report["final_acceptance_boundary"][
+        "reviewer_pack_is_final_verdict"
+    ] is False
+    assert report["final_acceptance_boundary"][
+        "workflow_report_is_final_verdict"
+    ] is False
+    assert report["final_acceptance_boundary"][
+        "audit_zip_validation_is_final_acceptance"
+    ] is False
+    assert report["final_acceptance_boundary"][
+        "test_summary_is_final_acceptance"
+    ] is False
+
+
+def test_business_validation_cli_emits_schema_valid_json():
+    with patch("ai_workflow_hub.cli.init_env"):
+        result = runner.invoke(
+            app,
+            ["paper", "business-validate"],
+            catch_exceptions=False,
+        )
+
+    assert result.exit_code == 0
+    report = json.loads(result.output)
+    jsonschema.validate(instance=report, schema=_load_report_schema())
+    serialized = json.dumps(report, ensure_ascii=False)
+    for raw in [
+        "RAW_BUSINESS_SECRET",
+        "writelab_token_value",
+        "live matched text payload",
+    ]:
+        assert raw not in serialized
+    assert report["known_gaps"]
+    assert any("No real paper" in gap for gap in report["known_gaps"])
+    assert any("No live WriteLab" in gap for gap in report["known_gaps"])
+
+
+def test_business_validation_cli_can_write_artifact(tmp_path):
+    output = tmp_path / "paper-business-validation.json"
+
+    with patch("ai_workflow_hub.cli.init_env"):
+        result = runner.invoke(
+            app,
+            ["paper", "business-validate", "--output", str(output)],
+            catch_exceptions=False,
+        )
+
+    assert result.exit_code == 0
+    stdout_report = json.loads(result.output)
+    file_report = json.loads(output.read_text(encoding="utf-8"))
+    assert file_report == stdout_report
+    jsonschema.validate(instance=file_report, schema=_load_report_schema())
 
 
 def test_offline_business_capability_evidence_matrix_is_present():

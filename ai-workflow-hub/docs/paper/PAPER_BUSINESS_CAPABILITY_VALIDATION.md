@@ -7,6 +7,17 @@ It does not claim live WriteLab, real paper text, ChatGPT/CDP, OpenCode, daemon
 worker, or cloud execution readiness. Those paths still require fresh
 RuntimeAuthorization and separate live-flow approval.
 
+Machine-readable artifact:
+
+- CLI: `aihub paper business-validate --output <path>.json`
+- Schema: `schemas/paper_business_validation_report.schema.json`
+- Profile: `paper_business_validation_report`
+- Status: `BUSINESS_CAPABILITY_VALIDATION_CANDIDATE`
+
+The JSON report is candidate evidence only. It is intentionally constrained to
+`validation_mode = synthetic_offline` and
+`runtime_authorization_required_for_real_content = true`.
+
 ## Scope
 
 Validated with synthetic/offline/mock inputs:
@@ -76,12 +87,24 @@ Reviewer packs are non-authoritative evidence containers:
 - `workflow_report_is_final_verdict = false`
 - `cannot_claim_final_success = true`
 
+The machine-readable validation report repeats these boundaries:
+
+- `candidate_evidence_is_final_acceptance = false`
+- `workflow_status_is_final_acceptance = false`
+- `reviewer_pack_is_final_verdict = false`
+- `workflow_report_is_final_verdict = false`
+- `audit_zip_validation_is_final_acceptance = false`
+- `test_summary_is_final_acceptance = false`
+- `final_acceptance_requires = "acceptance.status == accepted"`
+
 ## Suggested Verification Commands
 
 Run from repository root with the current checkout on `PYTHONPATH`:
 
 ```powershell
 $env:PYTHONPATH='D:\devframe-system\dev-frame-opencode\ai-workflow-hub\src'
+python -m ai_workflow_hub.cli paper business-validate `
+  --output .\paper-business-validation.json
 python -m pytest `
   ai-workflow-hub/tests/test_paper_business_capability_validation.py `
   ai-workflow-hub/tests/test_paper_a19_safe_e2e.py `
@@ -108,7 +131,7 @@ python -m pytest `
 - No real paper/full-text validation in this phase.
 - No live WriteLab connectivity validation in this phase.
 - No daemon worker or OpenCode live execution in this phase.
-- Business capability evidence is distributed across focused tests; this
-  document and `test_paper_business_capability_validation.py` act as the local
-  reviewer index.
-
+- Business capability evidence is still distributed across focused tests; the
+  JSON report, schema, this document, and
+  `test_paper_business_capability_validation.py` act as the local reviewer
+  index.

@@ -2802,9 +2802,178 @@ def _scan_paper_audit_sensitive_file(path: Path, arcname: str) -> list[dict[str,
     text = path.read_text(encoding="utf-8", errors="replace")
     return _scan_paper_sensitive_text(text, arcname)
 
+_PAPER_BUSINESS_COMMAND_CHAIN = [
+    "paper create",
+    "paper run",
+    "paper go",
+    "paper resume",
+    "paper status",
+    "paper list",
+    "paper ledger",
+    "paper evidence",
+    "paper validate",
+    "paper report",
+    "paper audit",
+    "paper verify",
+    "paper checkpoint",
+    "paper verify-chain",
+]
+
+_PAPER_BUSINESS_EVIDENCE_MATRIX = [
+    {
+        "capability": "create",
+        "command": "paper create",
+        "evidence": ["tests/test_paper_cli.py::TestPaperCreate"],
+        "validation_kind": "mock_cli",
+    },
+    {
+        "capability": "run",
+        "command": "paper run",
+        "evidence": ["tests/test_paper_cli.py::TestPaperRun"],
+        "validation_kind": "mock_cli",
+    },
+    {
+        "capability": "go_resume_lifecycle",
+        "command": "paper go -> paper resume",
+        "evidence": ["tests/test_paper_a19_safe_e2e.py::TestA19LifecycleChain"],
+        "validation_kind": "synthetic_offline",
+    },
+    {
+        "capability": "status_list",
+        "command": "paper status -> paper list",
+        "evidence": ["tests/test_paper_a19_safe_e2e.py::TestA19LifecycleChain"],
+        "validation_kind": "synthetic_offline",
+    },
+    {
+        "capability": "ledger_evidence_validate",
+        "command": "paper ledger -> paper evidence -> paper validate",
+        "evidence": ["tests/test_paper_a19_safe_e2e.py::TestA19LifecycleChain"],
+        "validation_kind": "synthetic_offline",
+    },
+    {
+        "capability": "report_reviewer_pack",
+        "command": "paper report",
+        "evidence": [
+            "tests/test_paper_a23_closeout_report.py",
+            "tests/test_paper_a23b_closeout_hardening.py::TestA23BReviewerPackBoundary",
+        ],
+        "validation_kind": "synthetic_offline",
+    },
+    {
+        "capability": "audit_privacy_gate",
+        "command": "paper audit",
+        "evidence": [
+            "tests/test_paper_a25_audit_package.py",
+            "tests/test_paper_a26_audit_hardening.py::TestA26SensitivePayloadGuard",
+        ],
+        "validation_kind": "synthetic_offline",
+    },
+    {
+        "capability": "verify",
+        "command": "paper verify",
+        "evidence": ["tests/test_paper_a28_verify_command.py"],
+        "validation_kind": "synthetic_offline",
+    },
+    {
+        "capability": "checkpoint_verify_chain",
+        "command": "paper checkpoint -> paper verify-chain",
+        "evidence": [
+            "tests/test_paper_a32_anchor_chain_verify.py",
+            "tests/test_paper_a34_external_checkpoint.py",
+            "tests/test_paper_a35_checkpoint_strict_verify.py",
+        ],
+        "validation_kind": "synthetic_offline",
+    },
+    {
+        "capability": "paper_graph_offline",
+        "command": "paper runtime graph",
+        "evidence": ["tests/test_paper_graph.py"],
+        "validation_kind": "synthetic_offline",
+    },
+    {
+        "capability": "writelab_adapter_client",
+        "command": "WriteLab adapter/client",
+        "evidence": [
+            "tests/test_writelab_adapter.py",
+            "tests/test_writelab_client.py::TestRuntimeAuthorization",
+        ],
+        "validation_kind": "mock_transport_or_fixture",
+    },
+]
+
+def _build_paper_business_validation_report(
+    generated_at: str | None = None,
+) -> dict[str, Any]:
+    """Build the synthetic/offline paper business validation report."""
+    generated = generated_at or datetime.now(timezone.utc).isoformat()
+    return {
+        "profile": "paper_business_validation_report",
+        "schema_version": "1.0",
+        "validation_mode": "synthetic_offline",
+        "candidate_status": "BUSINESS_CAPABILITY_VALIDATION_CANDIDATE",
+        "generated_at": generated,
+        "command_chain": list(_PAPER_BUSINESS_COMMAND_CHAIN),
+        "evidence_matrix": list(_PAPER_BUSINESS_EVIDENCE_MATRIX),
+        "privacy_boundary": {
+            "synthetic_or_mock_only": True,
+            "contains_real_paper_full_text": False,
+            "contains_live_writelab_payload": False,
+            "raw_sensitive_fields_absent": True,
+            "sensitive_fields_blocked_or_redacted": [
+                "paragraph_text",
+                "writelab_token",
+                "paragraph",
+                "matched_text",
+                "text_span",
+                "Authorization: Bearer",
+            ],
+        },
+        "final_acceptance_boundary": {
+            "candidate_evidence_is_final_acceptance": False,
+            "workflow_status_is_final_acceptance": False,
+            "reviewer_pack_is_final_verdict": False,
+            "workflow_report_is_final_verdict": False,
+            "audit_zip_validation_is_final_acceptance": False,
+            "test_summary_is_final_acceptance": False,
+            "final_acceptance_requires": "acceptance.status == accepted",
+            "non_final_statuses": [
+                "completed",
+                "accepted_with_limitation",
+                "needs_more_evidence",
+                "human_required",
+                "blocked",
+                "failed",
+            ],
+        },
+        "runtime_authorization_required_for_real_content": True,
+        "known_gaps": [
+            "No real paper/full-text validation in this report.",
+            "No live WriteLab connectivity validation in this report.",
+            "No live OpenCode, daemon worker, ChatGPT/CDP, or cloud execution.",
+            "This report is candidate evidence and cannot claim final acceptance.",
+        ],
+    }
+
 def _paper_runs_root() -> Path:
     """Return the paper runs root directory (shared with paper_runtime)."""
     return Path.home() / ".ai_workflow_hub" / "runs" / "paper"
+
+@paper_app.command("business-validate")
+def paper_business_validate(
+    output: Optional[Path] = typer.Option(
+        None, "--output", "-o", help="Optional path to write JSON report",
+    ),
+):
+    """Emit a synthetic/offline paper business validation JSON report."""
+    init_env()
+    report = _build_paper_business_validation_report()
+    if output is not None:
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text(
+            json.dumps(report, indent=2, ensure_ascii=False),
+            encoding="utf-8",
+        )
+    _emit_json(report)
 
 @paper_app.command("create")
 def paper_create(

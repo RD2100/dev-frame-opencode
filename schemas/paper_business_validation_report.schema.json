@@ -1,0 +1,220 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Paper Business Validation Report",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "profile",
+    "schema_version",
+    "validation_mode",
+    "candidate_status",
+    "generated_at",
+    "command_chain",
+    "evidence_matrix",
+    "privacy_boundary",
+    "final_acceptance_boundary",
+    "runtime_authorization_required_for_real_content",
+    "known_gaps"
+  ],
+  "properties": {
+    "profile": {
+      "type": "string",
+      "const": "paper_business_validation_report"
+    },
+    "schema_version": {
+      "type": "string",
+      "const": "1.0"
+    },
+    "validation_mode": {
+      "type": "string",
+      "const": "synthetic_offline"
+    },
+    "candidate_status": {
+      "type": "string",
+      "const": "BUSINESS_CAPABILITY_VALIDATION_CANDIDATE"
+    },
+    "generated_at": {
+      "type": "string",
+      "minLength": 1
+    },
+    "command_chain": {
+      "type": "array",
+      "minItems": 14,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "enum": [
+          "paper create",
+          "paper run",
+          "paper go",
+          "paper resume",
+          "paper status",
+          "paper list",
+          "paper ledger",
+          "paper evidence",
+          "paper validate",
+          "paper report",
+          "paper audit",
+          "paper verify",
+          "paper checkpoint",
+          "paper verify-chain"
+        ]
+      }
+    },
+    "evidence_matrix": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "capability",
+          "command",
+          "evidence",
+          "validation_kind"
+        ],
+        "properties": {
+          "capability": {
+            "type": "string",
+            "minLength": 1
+          },
+          "command": {
+            "type": "string",
+            "minLength": 1
+          },
+          "evidence": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "validation_kind": {
+            "type": "string",
+            "enum": [
+              "mock_cli",
+              "mock_transport_or_fixture",
+              "synthetic_offline"
+            ]
+          }
+        }
+      }
+    },
+    "privacy_boundary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "synthetic_or_mock_only",
+        "contains_real_paper_full_text",
+        "contains_live_writelab_payload",
+        "raw_sensitive_fields_absent",
+        "sensitive_fields_blocked_or_redacted"
+      ],
+      "properties": {
+        "synthetic_or_mock_only": {
+          "type": "boolean",
+          "const": true
+        },
+        "contains_real_paper_full_text": {
+          "type": "boolean",
+          "const": false
+        },
+        "contains_live_writelab_payload": {
+          "type": "boolean",
+          "const": false
+        },
+        "raw_sensitive_fields_absent": {
+          "type": "boolean",
+          "const": true
+        },
+        "sensitive_fields_blocked_or_redacted": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "enum": [
+              "paragraph_text",
+              "writelab_token",
+              "paragraph",
+              "matched_text",
+              "text_span",
+              "Authorization: Bearer"
+            ]
+          }
+        }
+      }
+    },
+    "final_acceptance_boundary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "candidate_evidence_is_final_acceptance",
+        "workflow_status_is_final_acceptance",
+        "reviewer_pack_is_final_verdict",
+        "workflow_report_is_final_verdict",
+        "audit_zip_validation_is_final_acceptance",
+        "test_summary_is_final_acceptance",
+        "final_acceptance_requires",
+        "non_final_statuses"
+      ],
+      "properties": {
+        "candidate_evidence_is_final_acceptance": {
+          "type": "boolean",
+          "const": false
+        },
+        "workflow_status_is_final_acceptance": {
+          "type": "boolean",
+          "const": false
+        },
+        "reviewer_pack_is_final_verdict": {
+          "type": "boolean",
+          "const": false
+        },
+        "workflow_report_is_final_verdict": {
+          "type": "boolean",
+          "const": false
+        },
+        "audit_zip_validation_is_final_acceptance": {
+          "type": "boolean",
+          "const": false
+        },
+        "test_summary_is_final_acceptance": {
+          "type": "boolean",
+          "const": false
+        },
+        "final_acceptance_requires": {
+          "type": "string",
+          "const": "acceptance.status == accepted"
+        },
+        "non_final_statuses": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "enum": [
+              "completed",
+              "accepted_with_limitation",
+              "needs_more_evidence",
+              "human_required",
+              "blocked",
+              "failed"
+            ]
+          }
+        }
+      }
+    },
+    "runtime_authorization_required_for_real_content": {
+      "type": "boolean",
+      "const": true
+    },
+    "known_gaps": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  }
+}
