@@ -418,6 +418,7 @@ class TestPaperFinalizerNode:
         result = paper_finalizer_node(state)
         assert result["status"] == "completed"
         assert result["acceptance_status"] == "accepted"
+        assert result["final_acceptance"] is True
         assert result["updated_at"]  # non-empty timestamp
 
     def test_blocked_status(self):
@@ -429,6 +430,7 @@ class TestPaperFinalizerNode:
         }
         result = paper_finalizer_node(state)
         assert result["status"] == "blocked"
+        assert result["final_acceptance"] is False
 
     def test_blocked_from_count(self):
         state = {
@@ -439,6 +441,7 @@ class TestPaperFinalizerNode:
         }
         result = paper_finalizer_node(state)
         assert result["status"] == "blocked"
+        assert result["final_acceptance"] is False
 
     def test_human_required_status(self):
         state = {
@@ -449,6 +452,7 @@ class TestPaperFinalizerNode:
         }
         result = paper_finalizer_node(state)
         assert result["status"] == "human_required"
+        assert result["final_acceptance"] is False
 
     def test_error_status(self):
         state = {
@@ -461,6 +465,7 @@ class TestPaperFinalizerNode:
         }
         result = paper_finalizer_node(state)
         assert result["status"] == "error"
+        assert result["final_acceptance"] is False
 
     def test_accepted_with_limitation(self):
         state = {
@@ -471,6 +476,7 @@ class TestPaperFinalizerNode:
         }
         result = paper_finalizer_node(state)
         assert result["status"] == "completed"
+        assert result["final_acceptance"] is False
 
     def test_needs_more_evidence(self):
         state = {
@@ -481,6 +487,43 @@ class TestPaperFinalizerNode:
         }
         result = paper_finalizer_node(state)
         assert result["status"] == "completed"
+        assert result["final_acceptance"] is False
+
+    def test_reviewer_pack_cannot_promote_final_acceptance(self):
+        state = {
+            "acceptance_result": {"status": "needs_more_evidence"},
+            "acceptance_status": "needs_more_evidence",
+            "blocking_count": 0,
+            "final_acceptance": True,
+            "reviewer_pack": {
+                "workflow_final_acceptance": True,
+                "summary_is_non_authoritative": False,
+                "cannot_claim_final_success": False,
+            },
+            "closeout_integrity": "complete",
+            "artifact_verdict": "accepted",
+            "validation_status": "PASSED",
+            "executed_nodes": [],
+        }
+        result = paper_finalizer_node(state)
+        assert result["status"] == "completed"
+        assert result["acceptance_status"] == "needs_more_evidence"
+        assert result["final_acceptance"] is False
+
+    def test_artifact_validation_cannot_promote_blocked_acceptance(self):
+        state = {
+            "acceptance_result": {"status": "blocked"},
+            "acceptance_status": "blocked",
+            "blocking_count": 0,
+            "final_acceptance": True,
+            "evidence_manifest": {"status": "complete"},
+            "audit_result": {"verdict": "passed"},
+            "zip_verification": {"verdict": "verified"},
+            "executed_nodes": [],
+        }
+        result = paper_finalizer_node(state)
+        assert result["status"] == "blocked"
+        assert result["final_acceptance"] is False
 
     def test_executed_nodes_updated(self):
         state = {

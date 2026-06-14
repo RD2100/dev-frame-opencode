@@ -429,6 +429,11 @@ def paper_finalizer_node(state: dict[str, Any]) -> dict[str, Any]:
     update: dict[str, Any] = {
         "status": status,
         "acceptance_status": acceptance_status,
+        "final_acceptance": (
+            acceptance_status == "accepted"
+            and status == "completed"
+            and state.get("blocking_count", 0) == 0
+        ),
         "updated_at": datetime.now(timezone.utc).isoformat(),
         "executed_nodes": _append_node(state, "paper_finalizer_node"),
     }

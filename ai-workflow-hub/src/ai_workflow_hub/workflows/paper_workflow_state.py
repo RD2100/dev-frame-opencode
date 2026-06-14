@@ -59,6 +59,7 @@ class PaperWorkflowState(BaseModel):
     # --- Acceptance result ---
     acceptance_status: str = ""  # "accepted" | "accepted_with_limitation" | "blocked" | ...
     acceptance_result: dict[str, Any] = Field(default_factory=dict)
+    final_acceptance: bool = False  # true only for accepted, completed, unblocked runs
     blocking_count: int = 0
     non_blocking_count: int = 0
 
