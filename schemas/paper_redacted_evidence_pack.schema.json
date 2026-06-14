@@ -3,8 +3,30 @@
   "title": "Paper Redacted Evidence Pack",
   "type": "object",
   "additionalProperties": false,
-  "required": ["task_id","contains_real_paper_full_text","contains_user_private_text","contains_raw_transcript","contains_memory_write","contains_external_upload","redaction_applied","manual_review_required"],
+  "required": [
+    "pack_version",
+    "profile",
+    "task_id",
+    "contains_real_paper_full_text",
+    "contains_user_private_text",
+    "contains_raw_transcript",
+    "contains_memory_write",
+    "contains_external_upload",
+    "redaction_applied",
+    "manual_review_required",
+    "summary_is_non_authoritative",
+    "cannot_claim_final_success",
+    "reviewer_pack_is_final_verdict",
+    "final_verdict_source",
+    "workflow_final_acceptance_source",
+    "workflow_final_acceptance",
+    "privacy_scan",
+    "evidence_pointers"
+  ],
   "properties": {
+    "pack_version": {"type": "string", "minLength": 1},
+    "profile": {"type": "string", "const": "paper_redacted_reviewer_pack"},
+    "run_id": {"type": "string"},
     "task_id": {"type": "string"},
     "contains_real_paper_full_text": {"type": "boolean", "const": false},
     "contains_user_private_text": {"type": "boolean", "const": false},
@@ -13,6 +35,73 @@
     "contains_external_upload": {"type": "boolean", "const": false},
     "redaction_applied": {"type": "boolean", "const": true},
     "manual_review_required": {"type": "boolean"},
-    "memory_write_policy": {"type": "string", "enum": ["none","redacted_workflow_lesson_only"]}
+    "memory_write_policy": {"type": "string", "enum": ["none","redacted_workflow_lesson_only"]},
+    "summary_is_non_authoritative": {"type": "boolean", "const": true},
+    "cannot_claim_final_success": {"type": "boolean", "const": true},
+    "reviewer_pack_is_final_verdict": {"type": "boolean", "const": false},
+    "workflow_report_is_final_verdict": {"type": "boolean", "const": false},
+    "test_summary_is_final_acceptance": {"type": "boolean", "const": false},
+    "zip_validation_is_final_acceptance": {"type": "boolean", "const": false},
+    "final_verdict_source": {
+      "type": "string",
+      "const": "agent_acceptance_final_verdict"
+    },
+    "workflow_final_acceptance_source": {
+      "type": "string",
+      "const": "acceptance.status"
+    },
+    "workflow_final_acceptance": {"type": "boolean"},
+    "runtime_authorization": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "present": {"type": "boolean"},
+        "authorization_id": {"type": "string"},
+        "preflight_status": {"type": "string"},
+        "human_gate_ref": {"type": "string"},
+        "paper_sensitive_input_policy": {"type": "string"},
+        "redaction_required": {"type": "boolean"},
+        "allowed_sensitive_field_count": {"type": "integer", "minimum": 0}
+      }
+    },
+    "privacy_scan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["passed", "finding_count", "findings"],
+      "properties": {
+        "passed": {"type": "boolean"},
+        "finding_count": {"type": "integer", "minimum": 0},
+        "findings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["path", "rule"],
+            "properties": {
+              "path": {"type": "string"},
+              "rule": {"type": "string"}
+            }
+          }
+        }
+      }
+    },
+    "evidence_pointers": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "content_hash_field",
+        "artifact_chain_field",
+        "artifact_count",
+        "evidence_manifest_file_count",
+        "warning_count"
+      ],
+      "properties": {
+        "content_hash_field": {"type": "string", "const": "content_hash"},
+        "artifact_chain_field": {"type": "string", "const": "artifact_chain"},
+        "artifact_count": {"type": "integer", "minimum": 0},
+        "evidence_manifest_file_count": {"type": "integer", "minimum": 0},
+        "warning_count": {"type": "integer", "minimum": 0}
+      }
+    }
   }
 }

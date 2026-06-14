@@ -15,6 +15,7 @@ import json
 from pathlib import Path
 from unittest.mock import patch, MagicMock
 
+import jsonschema
 import pytest
 from typer.testing import CliRunner
 
@@ -430,3 +431,128 @@ class TestA23BContentHash:
         import re
         m = re.search(r"`([0-9a-f]{64})`", md_text)
         assert m, "Expected 64-char hex hash in Markdown"
+
+
+# =====================================================================
+# TestA23BReviewerPackBoundary
+# =====================================================================
+
+class TestA23BReviewerPackBoundary:
+    """Verify redacted reviewer pack boundaries inside closeout reports."""
+
+    def _write_state(self, runs_root: Path, run_id: str, updates: dict) -> None:
+        state_path = runs_root / run_id / "state.json"
+        state = json.loads(state_path.read_text(encoding="utf-8"))
+        state.update(updates)
+        state_path.write_text(
+            json.dumps(state, indent=2, ensure_ascii=False),
+            encoding="utf-8",
+        )
+
+    def _runtime_authorization(self) -> dict:
+        return {
+            "authorization_id": "auth-a23b-reviewer-pack",
+            "preflight_status": "pass",
+            "human_gate_ref": "human-gate-a23b",
+            "data_policy": {
+                "paper_sensitive_input": "explicit_allow",
+                "allowed_sensitive_fields": ["paragraph_text"],
+                "redaction_required": True,
+            },
+        }
+
+    def test_json_report_has_redacted_reviewer_pack_contract(self, tmp_path):
+        run, _, _ = _make_run(tmp_path)
+        runs_root = tmp_path / "runs" / "paper"
+        self._write_state(runs_root, run["run_id"], {
+            "acceptance_result": {
+                "status": "accepted_with_limitation",
+                "reasons": ["summary says pass; paragraph_text: RAW_SECRET_A23B"],
+                "required_next_actions": ["human reviewer must inspect evidence"],
+            },
+            "runtime_authorization": self._runtime_authorization(),
+        })
+
+        sensitive_api = dict(FAKE_API)
+        sensitive_api["all_issues"] = lambda tid, **kw: [{
+            "issue_id": "a23b-sensitive",
+            "issue_type": "privacy",
+            "severity": "major",
+            "status": "open",
+            "blocking": False,
+            "source": "writelab",
+            "evidence": (
+                '"paragraph": "RAW_PAYLOAD_A23B"; '
+                '"matched_text": "RAW_MATCH_A23B"; '
+                '"text_span": "RAW_SPAN_A23B"; '
+                "Authorization: Bearer RAW_TOKEN_A23B"
+            ),
+            "recommendation": "redact live payload",
+        }]
+
+        with patch("ai_workflow_hub.cli._paper_runs_root", return_value=runs_root), \
+             patch(f"{_RT_PATH}._runs_root", return_value=runs_root), \
+             patch("ai_workflow_hub.cli._paper_ledger_api", return_value=sensitive_api):
+            result = _invoke(["paper", "report", "--run-id", run["run_id"],
+                             "--json", "--no-save"])
+
+        assert result.exit_code == 0
+        for raw in [
+            "RAW_SECRET_A23B",
+            "RAW_PAYLOAD_A23B",
+            "RAW_MATCH_A23B",
+            "RAW_SPAN_A23B",
+            "RAW_TOKEN_A23B",
+        ]:
+            assert raw not in result.output
+
+        report = json.loads(result.output)
+        pack = report["reviewer_pack"]
+        assert pack["profile"] == "paper_redacted_reviewer_pack"
+        assert pack["contains_real_paper_full_text"] is False
+        assert pack["contains_user_private_text"] is False
+        assert pack["contains_raw_transcript"] is False
+        assert pack["contains_external_upload"] is False
+        assert pack["redaction_applied"] is True
+        assert pack["summary_is_non_authoritative"] is True
+        assert pack["cannot_claim_final_success"] is True
+        assert pack["reviewer_pack_is_final_verdict"] is False
+        assert pack["final_verdict_source"] == "agent_acceptance_final_verdict"
+        assert pack["workflow_final_acceptance_source"] == "acceptance.status"
+        assert pack["workflow_final_acceptance"] is False
+        assert pack["runtime_authorization"]["allowed_sensitive_field_count"] == 1
+        assert pack["privacy_scan"]["passed"] is True
+        assert "paragraph_text" not in json.dumps(pack, ensure_ascii=False)
+
+        schema_path = Path(__file__).resolve().parents[2] / "schemas" / \
+            "paper_redacted_evidence_pack.schema.json"
+        schema = json.loads(schema_path.read_text(encoding="utf-8"))
+        jsonschema.validate(instance=pack, schema=schema)
+
+    def test_summary_cannot_override_structured_acceptance_boundary(self, tmp_path):
+        run, _, _ = _make_run(tmp_path)
+        runs_root = tmp_path / "runs" / "paper"
+        self._write_state(runs_root, run["run_id"], {
+            "status": "completed",
+            "acceptance_result": {
+                "status": "needs_more_evidence",
+                "reasons": ["summary says ACCEPTED and validation PASSED"],
+                "required_next_actions": ["provide reviewer-side evidence"],
+            },
+        })
+
+        with patch("ai_workflow_hub.cli._paper_runs_root", return_value=runs_root), \
+             patch(f"{_RT_PATH}._runs_root", return_value=runs_root), \
+             patch("ai_workflow_hub.cli._paper_ledger_api", return_value=FAKE_API):
+            result = _invoke(["paper", "report", "--run-id", run["run_id"],
+                             "--json", "--no-save"])
+
+        assert result.exit_code == 0
+        report = json.loads(result.output)
+        pack = report["reviewer_pack"]
+        assert report["run_status"] == "completed"
+        assert report["final_acceptance"] is False
+        assert pack["workflow_final_acceptance"] is False
+        assert pack["summary_is_non_authoritative"] is True
+        assert pack["cannot_claim_final_success"] is True
+        assert pack["final_verdict_source"] == "agent_acceptance_final_verdict"

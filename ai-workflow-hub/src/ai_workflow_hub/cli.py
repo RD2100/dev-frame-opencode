@@ -2484,6 +2484,19 @@ def _redact_str(text: str) -> str:
             text,
             flags=_re.IGNORECASE,
         )
+    for field in ("paragraph", "matched_text", "text_span"):
+        text = _re.sub(
+            rf'("{field}")\s*:\s*"[^"]*"',
+            rf'\1: "[REDACTED]"',
+            text,
+            flags=_re.IGNORECASE,
+        )
+    text = _re.sub(
+        r"\bAuthorization\s*:\s*Bearer\s+[A-Za-z0-9._-]+",
+        "Authorization: Bearer [REDACTED]",
+        text,
+        flags=_re.IGNORECASE,
+    )
     return text
 
 def _deep_redact(obj):
@@ -2531,32 +2544,17 @@ def _print_paper_acceptance_boundary(state: dict[str, Any]) -> None:
         console.print(f"  Acceptance: {acceptance_status}")
     console.print(f"  Final acceptance: {_paper_final_acceptance_label(acceptance_status)}")
 
-def _scan_paper_audit_sensitive_file(path: Path, arcname: str) -> list[dict[str, str]]:
-    """Return privacy findings for a text artifact before audit ZIP packaging.
-
-    The finding deliberately omits matched values so the audit failure path does
-    not echo private paper text or tokens while explaining which artifact failed.
-    """
-    if path.suffix.lower() not in {".json", ".md", ".txt", ".yaml", ".yml"}:
-        return []
-
+def _scan_paper_sensitive_text(text: str, path: str) -> list[dict[str, str]]:
+    """Return privacy findings for text without including matched payloads."""
     import re as _re
 
-    text = path.read_text(encoding="utf-8", errors="replace")
+    q = r'(?:\\"|")'
     rules = [
         (
             "unredacted_sensitive_json_field",
             _re.compile(
-                r'"(?:paragraph_text|writelab_token)"\s*:\s*'
-                r'"(?!\[REDACTED\]"|"\s*)[^"]+"',
-                _re.IGNORECASE,
-            ),
-        ),
-        (
-            "unredacted_sensitive_labeled_value",
-            _re.compile(
-                r"\b(?:paragraph_text|writelab_token)\b[ \t]*[:=][ \t]*"
-                r"(?!\[REDACTED\]\b|$)[^,\n;`}{]+",
+                rf"{q}(?:paragraph_text|writelab_token){q}\s*:\s*"
+                rf"{q}(?!\[REDACTED\]{q}|{q}\s*)[^\"\\]+{q}",
                 _re.IGNORECASE,
             ),
         ),
@@ -2566,19 +2564,130 @@ def _scan_paper_audit_sensitive_file(path: Path, arcname: str) -> list[dict[str,
         ),
         (
             "writelab_live_paragraph_payload",
-            _re.compile(r'"paragraph"\s*:\s*"(?!\[REDACTED\]"|"\s*)[^"]+"', _re.IGNORECASE),
+            _re.compile(
+                rf"{q}paragraph{q}\s*:\s*{q}(?!\[REDACTED\]{q}|{q}\s*)[^\"\\]+{q}",
+                _re.IGNORECASE,
+            ),
         ),
         (
             "writelab_matched_text_payload",
-            _re.compile(r'"(?:matched_text|text_span)"\s*:\s*"(?!\[REDACTED\]"|"\s*)[^"]+"', _re.IGNORECASE),
+            _re.compile(
+                rf"{q}(?:matched_text|text_span){q}\s*:\s*"
+                rf"{q}(?!\[REDACTED\]{q}|{q}\s*)[^\"\\]+{q}",
+                _re.IGNORECASE,
+            ),
         ),
     ]
 
     findings: list[dict[str, str]] = []
     for rule_name, pattern in rules:
         if pattern.search(text):
-            findings.append({"path": arcname, "rule": rule_name})
+            findings.append({"path": path, "rule": rule_name})
+    labeled_pattern = _re.compile(
+        r"\b(?:paragraph_text|writelab_token)\b[ \t]*[:=][ \t]*(?P<value>[^,\n;`}{]+)",
+        _re.IGNORECASE,
+    )
+    for match in labeled_pattern.finditer(text):
+        value = match.group("value").strip().strip('"').strip("\\")
+        if not value.startswith("[REDACTED]"):
+            findings.append({"path": path, "rule": "unredacted_sensitive_labeled_value"})
+            break
     return findings
+
+def _paper_runtime_authorization_summary(state: dict[str, Any]) -> dict[str, Any]:
+    """Return reviewer-safe RuntimeAuthorization metadata without raw data fields."""
+    auth = state.get("runtime_authorization")
+    if not isinstance(auth, dict):
+        return {
+            "present": False,
+            "authorization_id": "",
+            "preflight_status": "",
+            "human_gate_ref": "",
+            "paper_sensitive_input_policy": "",
+            "redaction_required": False,
+            "allowed_sensitive_field_count": 0,
+        }
+
+    data_policy = auth.get("data_policy")
+    if not isinstance(data_policy, dict):
+        data_policy = {}
+    allowed_fields = data_policy.get("allowed_sensitive_fields") or []
+    if not isinstance(allowed_fields, list):
+        allowed_fields = []
+    return {
+        "present": True,
+        "authorization_id": _redact_str(str(auth.get("authorization_id", ""))),
+        "preflight_status": str(auth.get("preflight_status", "")),
+        "human_gate_ref": _redact_str(str(auth.get("human_gate_ref", ""))),
+        "paper_sensitive_input_policy": str(data_policy.get("paper_sensitive_input", "")),
+        "redaction_required": data_policy.get("redaction_required") is True,
+        "allowed_sensitive_field_count": len(allowed_fields),
+    }
+
+def _build_paper_reviewer_pack(
+    state: dict[str, Any],
+    report: dict[str, Any],
+    artifact_chain: list[dict[str, str]],
+    warnings_list: list[dict[str, str]],
+) -> dict[str, Any]:
+    """Build a redacted reviewer pack boundary for closeout reports."""
+    acceptance_status = str(report.get("acceptance", {}).get("status", "unknown"))
+    workflow_final_acceptance = _paper_is_final_acceptance(acceptance_status)
+    report_text = json.dumps(report, sort_keys=True, ensure_ascii=False, default=str)
+    privacy_findings = _scan_paper_sensitive_text(report_text, "closeout-report")
+    evidence_manifest = report.get("evidence_manifest", {})
+
+    return {
+        "pack_version": "1.0",
+        "profile": "paper_redacted_reviewer_pack",
+        "run_id": report.get("run_id", ""),
+        "task_id": report.get("task_id", ""),
+        "contains_real_paper_full_text": False,
+        "contains_user_private_text": False,
+        "contains_raw_transcript": False,
+        "contains_memory_write": False,
+        "contains_external_upload": False,
+        "redaction_applied": True,
+        "manual_review_required": (
+            bool(state.get("human_required", False)) or not workflow_final_acceptance
+        ),
+        "memory_write_policy": "none",
+        "summary_is_non_authoritative": True,
+        "cannot_claim_final_success": True,
+        "reviewer_pack_is_final_verdict": False,
+        "workflow_report_is_final_verdict": False,
+        "test_summary_is_final_acceptance": False,
+        "zip_validation_is_final_acceptance": False,
+        "final_verdict_source": "agent_acceptance_final_verdict",
+        "workflow_final_acceptance_source": "acceptance.status",
+        "workflow_final_acceptance": workflow_final_acceptance,
+        "runtime_authorization": _paper_runtime_authorization_summary(state),
+        "privacy_scan": {
+            "passed": len(privacy_findings) == 0,
+            "finding_count": len(privacy_findings),
+            "findings": privacy_findings[:20],
+        },
+        "evidence_pointers": {
+            "content_hash_field": "content_hash",
+            "artifact_chain_field": "artifact_chain",
+            "artifact_count": len(artifact_chain),
+            "evidence_manifest_file_count": evidence_manifest.get("file_count", 0)
+            if isinstance(evidence_manifest, dict) else 0,
+            "warning_count": len(warnings_list),
+        },
+    }
+
+def _scan_paper_audit_sensitive_file(path: Path, arcname: str) -> list[dict[str, str]]:
+    """Return privacy findings for a text artifact before audit ZIP packaging.
+
+    The finding deliberately omits matched values so the audit failure path does
+    not echo private paper text or tokens while explaining which artifact failed.
+    """
+    if path.suffix.lower() not in {".json", ".md", ".txt", ".yaml", ".yml"}:
+        return []
+
+    text = path.read_text(encoding="utf-8", errors="replace")
+    return _scan_paper_sensitive_text(text, arcname)
 
 def _paper_runs_root() -> Path:
     """Return the paper runs root directory (shared with paper_runtime)."""
@@ -3506,6 +3615,9 @@ def paper_report(
     report["artifact_chain"] = artifact_chain
     _has_critical = any(w.get("severity") == "critical" for w in warnings_list)
     report["closeout_integrity"] = "partial" if _has_critical else "complete"
+    report["reviewer_pack"] = _build_paper_reviewer_pack(
+        state, report, artifact_chain, warnings_list,
+    )
 
     # A24: Updated content hash binds artifacts
     _hash_payload = json.dumps({
@@ -3617,6 +3729,21 @@ def paper_report(
             md_lines.extend(["", "## Warnings (Non-Critical)", ""])
             for w in non_critical:
                 md_lines.append(f"- [{w.get('subsystem', '?')}] {w.get('message', '')}")
+
+    rp = report.get("reviewer_pack", {})
+    if rp:
+        scan = rp.get("privacy_scan", {})
+        md_lines.extend([
+            "", "---", "", "## Reviewer Pack Boundary", "",
+            f"- Redaction applied: `{rp.get('redaction_applied', False)}`",
+            f"- Summary authoritative: `{not rp.get('summary_is_non_authoritative', True)}`",
+            f"- Can claim final success: `{not rp.get('cannot_claim_final_success', True)}`",
+            f"- Reviewer pack final verdict: `{rp.get('reviewer_pack_is_final_verdict', False)}`",
+            f"- Final verdict source: `{rp.get('final_verdict_source', 'unknown')}`",
+            f"- Workflow final acceptance source: `{rp.get('workflow_final_acceptance_source', 'unknown')}`",
+            f"- Workflow final acceptance: `{rp.get('workflow_final_acceptance', False)}`",
+            f"- Privacy scan passed: `{scan.get('passed', False)}`",
+        ])
 
     md_text = "\n".join(md_lines)
 
