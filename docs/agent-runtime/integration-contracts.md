@@ -432,6 +432,7 @@ controlled coding runtime candidates such as `opencode`.
 | `forbidden_paths` | string[] | Paths the runtime must not modify |
 | `protected_paths` | string[] | Paths requiring stronger review |
 | `constraints` | object | Timeout, max diff, max file count, network, git mutation, and secrets policy |
+| `data_policy` | object | Data-specific authorization, including paper sensitive input policy |
 | `preflight_status` | enum | `pass`, `blocked`, or `human_required` |
 | `prevention_level` | enum | `prompt_only`, `preflight_block`, or `filesystem_enforced` |
 
@@ -442,6 +443,7 @@ Validation rules:
 - `prevention_level=preflight_block` means unsafe tasks can be stopped before invocation, but authorized runs are still not write-sandboxed.
 - Only `prevention_level=filesystem_enforced` may be described as pre-write filesystem prevention.
 - Current `opencode` integration may claim workflow-bounded invocation and post-run detection evidence; it must not claim that the runtime can only write `write_set` unless a filesystem enforcement layer is implemented and verified.
+- Paper sensitive input such as `paragraph_text` or `writelab_token` must fail closed to `human_required` unless RuntimeAuthorization has `preflight_status=pass`, a `human_gate_ref`, `data_policy.paper_sensitive_input=explicit_allow`, `data_policy.redaction_required=true`, and the supplied fields listed in `data_policy.allowed_sensitive_fields`.
 
 ### EvidenceManifest
 

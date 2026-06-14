@@ -109,6 +109,30 @@
       },
       "additionalProperties": false
     },
+    "data_policy": {
+      "type": "object",
+      "properties": {
+        "paper_sensitive_input": {
+          "type": "string",
+          "enum": ["forbidden", "human_gated", "explicit_allow"],
+          "description": "Whether real paper sensitive input such as paragraph_text or writelab_token may be supplied to the runtime."
+        },
+        "allowed_sensitive_fields": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": ["paragraph_text", "writelab_token"]
+          },
+          "uniqueItems": true,
+          "description": "Sensitive paper fields explicitly allowed by this authorization."
+        },
+        "redaction_required": {
+          "type": "boolean",
+          "description": "Must be true when sensitive paper input is allowed; persisted state, reports, and evidence must still redact the raw value."
+        }
+      },
+      "additionalProperties": false
+    },
     "preflight_status": {
       "type": "string",
       "enum": ["pass", "blocked", "human_required"],

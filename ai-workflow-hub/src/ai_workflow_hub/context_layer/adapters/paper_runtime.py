@@ -53,6 +53,9 @@ _VALID_DECISIONS = {"approved", "rejected"}
 # A16B: Privacy — fields to redact before persisting state.json
 _SENSITIVE_FIELDS = {"paragraph_text", "writelab_token"}
 _REDACTED_MARKER = "[REDACTED]"
+_PAPER_SENSITIVE_POLICY_EXPLICIT_ALLOW = "explicit_allow"
+_RUNTIME_EXTRA_FIELDS = {"runtime_authorization", "privacy_gate"}
+_PRIVACY_GATE_REASON = "paper_sensitive_input_requires_runtime_authorization"
 
 # A16B: run_id sanitization (reuses A15 pattern)
 _RUN_ID_SAFE = re.compile(r"[^a-zA-Z0-9_\-]")
@@ -159,6 +162,128 @@ def redact_state(state: dict[str, Any]) -> dict[str, Any]:
     return redacted
 
 
+def _redact_sensitive_text(text: Any, state: dict[str, Any]) -> str:
+    """Redact known sensitive runtime values before writing human artifacts."""
+    redacted = str(text)
+    raw_values = [
+        state.get(field)
+        for field in _SENSITIVE_FIELDS
+        if isinstance(state.get(field), str)
+        and state.get(field)
+        and state.get(field) != _REDACTED_MARKER
+    ]
+    for value in sorted(raw_values, key=len, reverse=True):
+        redacted = redacted.replace(value, _REDACTED_MARKER)
+    for field in _SENSITIVE_FIELDS:
+        redacted = re.sub(
+            rf"({re.escape(field)}\s*[:=]\s*)([^,\n;`]+)",
+            rf"\1{_REDACTED_MARKER}",
+            redacted,
+        )
+    return redacted
+
+
+def _raw_sensitive_fields(state: dict[str, Any]) -> set[str]:
+    """Return sensitive fields that contain non-redacted runtime values."""
+    return {
+        field
+        for field in _SENSITIVE_FIELDS
+        if state.get(field) and state.get(field) != _REDACTED_MARKER
+    }
+
+
+def _has_sensitive_input_authorization(
+    state: dict[str, Any],
+    sensitive_fields: set[str],
+) -> bool:
+    """Check explicit RuntimeAuthorization for real paper sensitive input."""
+    auth = state.get("runtime_authorization")
+    if not isinstance(auth, dict):
+        return False
+    if auth.get("preflight_status") != "pass":
+        return False
+    if not auth.get("human_gate_ref"):
+        return False
+
+    data_policy = auth.get("data_policy")
+    if not isinstance(data_policy, dict):
+        return False
+    if data_policy.get("paper_sensitive_input") != _PAPER_SENSITIVE_POLICY_EXPLICIT_ALLOW:
+        return False
+    if data_policy.get("redaction_required") is not True:
+        return False
+
+    allowed_fields = set(data_policy.get("allowed_sensitive_fields") or [])
+    return sensitive_fields.issubset(allowed_fields)
+
+
+def _existing_privacy_gate_fields(state: dict[str, Any]) -> set[str]:
+    gate = state.get("privacy_gate")
+    if not isinstance(gate, dict) or gate.get("reason") != _PRIVACY_GATE_REASON:
+        return set()
+    return set(gate.get("sensitive_fields") or [])
+
+
+def _privacy_gate_update(state: dict[str, Any], sensitive_fields: set[str]) -> dict[str, Any]:
+    field_list = sorted(sensitive_fields)
+    issue = {
+        "issue_id": "paper-privacy-runtime-authorization-required",
+        "issue_type": "privacy",
+        "severity": "blocking",
+        "location": {
+            "chapter": state.get("task_chapter", ""),
+            "section": state.get("task_section", ""),
+            "paragraph_index": state.get("paragraph_index", 0),
+        },
+        "evidence": (
+            "Raw paper sensitive input was supplied without explicit "
+            "RuntimeAuthorization data_policy."
+        ),
+        "recommendation": (
+            "Provide a RuntimeAuthorization with data_policy.paper_sensitive_input="
+            "explicit_allow, allowed_sensitive_fields, redaction_required=true, "
+            "and a human_gate_ref before executing with real paper content."
+        ),
+        "blocking": True,
+        "human_required": True,
+    }
+    return {
+        "status": "human_required",
+        "human_required": True,
+        "human_gate_triggered": True,
+        "human_gate_decision": "pending",
+        "acceptance_status": "human_required",
+        "blocking_count": 1,
+        "non_blocking_count": 0,
+        "all_review_issues": [issue],
+        "privacy_gate": {
+            "status": "human_required",
+            "reason": _PRIVACY_GATE_REASON,
+            "sensitive_fields": field_list,
+            "required_authorization": "RuntimeAuthorization.data_policy",
+        },
+    }
+
+
+def _paper_sensitive_input_gate(state: dict[str, Any]) -> dict[str, Any] | None:
+    """Return a human gate update when paper sensitive input lacks authorization."""
+    sensitive_fields = _raw_sensitive_fields(state)
+    if sensitive_fields:
+        if _has_sensitive_input_authorization(state, sensitive_fields):
+            state.pop("privacy_gate", None)
+            return None
+        return _privacy_gate_update(state, sensitive_fields)
+
+    gated_fields = _existing_privacy_gate_fields(state)
+    if gated_fields:
+        if _has_sensitive_input_authorization(state, gated_fields):
+            state.pop("privacy_gate", None)
+            return None
+        return _privacy_gate_update(state, gated_fields)
+
+    return None
+
+
 def _save_state_safe(run_dir: Path, state: dict[str, Any]) -> None:
     """Atomically save redacted state to run_dir/state.json (A16B).
 
@@ -211,8 +336,12 @@ def create_paper_run(
 
     if initial_state:
         for k, v in initial_state.items():
-            if hasattr(state, k) or k in state:
+            if hasattr(state, k) or k in state or k in _RUNTIME_EXTRA_FIELDS:
                 state[k] = v
+
+    gate_update = _paper_sensitive_input_gate(state)
+    if gate_update:
+        state.update(gate_update)
 
     # A16B: scope decision audit to this run's directory
     state["decision_base_dir"] = str(run_dir)
@@ -225,8 +354,8 @@ def create_paper_run(
         "run_dir": str(run_dir),
         "task_id": task_id,
         "project_id": project_id,
-        "status": "created",
-        "state": state,
+        "status": state.get("status", "created"),
+        "state": redact_state(state),
     }
 
 
@@ -268,6 +397,23 @@ def execute_paper_run(
         for k, v in state_overrides.items():
             state[k] = v
 
+    gate_update = _paper_sensitive_input_gate(state)
+    if gate_update:
+        state.update(gate_update)
+        state["updated_at"] = datetime.now(timezone.utc).isoformat()
+        _save_state_safe(run_dir, state)
+        response: dict[str, Any] = {
+            "run_id": run_id,
+            "status": "human_required",
+            "state": redact_state(state),
+            "warnings": [],
+        }
+        try:
+            response["gate_artifact"] = write_human_gate_artifact(run_id, state, base_dir)
+        except Exception as e:
+            response["warnings"].append(f"gate_artifact_write_failed: {e}")
+        return response
+
     state["status"] = "running"
     state["updated_at"] = datetime.now(timezone.utc).isoformat()
     warnings: list[str] = []  # A16B: track best-effort failures
@@ -288,7 +434,7 @@ def execute_paper_run(
             "run_id": run_id,
             "status": "error",
             "error": str(e),
-            "state": state,
+            "state": redact_state(state),
             "warnings": warnings,
         }
 
@@ -304,7 +450,7 @@ def execute_paper_run(
     response: dict[str, Any] = {
         "run_id": run_id,
         "status": state.get("status", "unknown"),
-        "state": state,
+        "state": redact_state(state),
         "warnings": warnings,
     }
 
@@ -397,7 +543,7 @@ def resume_paper_run(
             "run_id": run_id,
             "status": "error",
             "error": str(e),
-            "state": updated_state,
+            "state": redact_state(updated_state),
             "warnings": warnings,
         }
 
@@ -413,7 +559,7 @@ def resume_paper_run(
     return {
         "run_id": run_id,
         "status": updated_state.get("status", "unknown"),
-        "state": updated_state,
+        "state": redact_state(updated_state),
         "warnings": warnings,
     }
 
@@ -509,7 +655,8 @@ def write_human_gate_artifact(
             sev = issue.get("severity", "unknown")
             itype = issue.get("issue_type", "unknown")
             desc = issue.get("description", issue.get("message", "No description"))
-            lines.append(f"{i}. **[{sev}]** ({itype}) {desc[:200]}")
+            safe_desc = _redact_sensitive_text(desc, state)
+            lines.append(f"{i}. **[{sev}]** ({itype}) {safe_desc[:200]}")
         if len(all_issues) > 20:
             lines.append(f"\n... and {len(all_issues) - 20} more issues")
     else:

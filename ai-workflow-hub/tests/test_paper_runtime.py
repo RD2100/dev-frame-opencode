@@ -65,6 +65,31 @@ def mock_blocked_state():
     }
 
 
+def sensitive_input_authorization(*fields: str) -> dict:
+    """Return explicit paper sensitive-input RuntimeAuthorization for tests."""
+    return {
+        "authorization_id": "auth-paper-sensitive-001",
+        "task_id": "paper-sensitive-task",
+        "runtime": "other",
+        "mode": "dry_run",
+        "cwd": ".",
+        "command_argv": ["aihub", "paper", "run"],
+        "issued_at": "2026-06-15T00:00:00+00:00",
+        "authorized_by": "unit-test",
+        "human_gate_ref": "paper-human-gate-test",
+        "read_set": ["paper_sensitive_input"],
+        "write_set": [],
+        "forbidden_paths": [],
+        "preflight_status": "pass",
+        "prevention_level": "preflight_block",
+        "data_policy": {
+            "paper_sensitive_input": "explicit_allow",
+            "allowed_sensitive_fields": list(fields),
+            "redaction_required": True,
+        },
+    }
+
+
 # ===========================================================================
 # TestPaperWorkflowStateA16 — Runtime fields
 # ===========================================================================
@@ -388,6 +413,26 @@ class TestWriteHumanGateArtifact:
         path = write_human_gate_artifact(run["run_id"], state, tmp_base)
         content = Path(path).read_text(encoding="utf-8")
         assert "No issues found" in content
+
+    def test_artifact_redacts_sensitive_issue_text(self, tmp_base):
+        run = create_paper_run("task-artredact", base_dir=tmp_base)
+        state = _load_state(_run_path(run["run_id"], tmp_base))
+        state["paragraph_text"] = "private manuscript paragraph"
+        state["writelab_token"] = "token-secret-123"
+        state["all_review_issues"] = [{
+            "severity": "blocking",
+            "issue_type": "privacy",
+            "description": (
+                "paragraph_text: private manuscript paragraph; "
+                "writelab_token=token-secret-123"
+            ),
+        }]
+        path = write_human_gate_artifact(run["run_id"], state, tmp_base)
+        content = Path(path).read_text(encoding="utf-8")
+
+        assert "private manuscript paragraph" not in content
+        assert "token-secret-123" not in content
+        assert content.count("[REDACTED]") >= 2
 
 
 # ===========================================================================
@@ -786,6 +831,23 @@ class TestA16BCreatePaperRun:
         saved = json.loads(state_file.read_text(encoding="utf-8"))
         assert saved["paragraph_text"] == "[REDACTED]"
 
+    def test_unauthorized_paragraph_text_requires_human_gate(self, tmp_base):
+        run = create_paper_run(
+            "task-privacy-gate", base_dir=tmp_base,
+            initial_state={"paragraph_text": "real manuscript paragraph"},
+        )
+        state_file = Path(run["run_dir"]) / "state.json"
+        saved = json.loads(state_file.read_text(encoding="utf-8"))
+
+        assert run["status"] == "human_required"
+        assert run["state"]["paragraph_text"] == "[REDACTED]"
+        assert saved["status"] == "human_required"
+        assert saved["paragraph_text"] == "[REDACTED]"
+        assert saved["privacy_gate"]["reason"] == (
+            "paper_sensitive_input_requires_runtime_authorization"
+        )
+        assert saved["privacy_gate"]["sensitive_fields"] == ["paragraph_text"]
+
     def test_decision_base_dir_set_for_audit_isolation(self, tmp_base):
         run = create_paper_run("task-audit", base_dir=tmp_base)
         state_file = Path(run["run_dir"]) / "state.json"
@@ -811,6 +873,84 @@ class TestA16BExecutePaperRun:
         state_file = Path(result["state"]["run_dir"]) / "state.json"
         saved = json.loads(state_file.read_text(encoding="utf-8"))
         assert saved["paragraph_text"] == "[REDACTED]"
+
+    def test_execute_unauthorized_paragraph_text_stops_before_graph(self, tmp_base):
+        run = create_paper_run("task-exegate", base_dir=tmp_base)
+        result = execute_paper_run(
+            run["run_id"], base_dir=tmp_base,
+            state_overrides={
+                "writelab_mode": "mock",
+                "paragraph_text": "real manuscript paragraph",
+                "expression_issues": [],
+                "paragraph_issues": [],
+            },
+        )
+        saved = json.loads(
+            (Path(result["state"]["run_dir"]) / "state.json").read_text(encoding="utf-8")
+        )
+
+        assert result["status"] == "human_required"
+        assert result["state"]["paragraph_text"] == "[REDACTED]"
+        assert "diagnosis_node" not in result["state"].get("executed_nodes", [])
+        assert saved["paragraph_text"] == "[REDACTED]"
+        assert saved["privacy_gate"]["reason"] == (
+            "paper_sensitive_input_requires_runtime_authorization"
+        )
+
+    def test_execute_existing_privacy_gate_stays_human_required(self, tmp_base):
+        run = create_paper_run(
+            "task-create-gated", base_dir=tmp_base,
+            initial_state={"paragraph_text": "real manuscript paragraph"},
+        )
+        result = execute_paper_run(run["run_id"], base_dir=tmp_base)
+        saved = json.loads(
+            (Path(result["state"]["run_dir"]) / "state.json").read_text(encoding="utf-8")
+        )
+
+        assert result["status"] == "human_required"
+        assert "diagnosis_node" not in result["state"].get("executed_nodes", [])
+        assert result["state"]["paragraph_text"] == "[REDACTED]"
+        assert saved["privacy_gate"]["sensitive_fields"] == ["paragraph_text"]
+        assert saved["paragraph_text"] == "[REDACTED]"
+
+    def test_execute_unauthorized_writelab_token_requires_human_gate(self, tmp_base):
+        run = create_paper_run("task-token-gate", base_dir=tmp_base)
+        result = execute_paper_run(
+            run["run_id"], base_dir=tmp_base,
+            state_overrides={
+                "writelab_mode": "mock",
+                "writelab_token": "token-should-not-run",
+            },
+        )
+        saved = json.loads(
+            (Path(result["state"]["run_dir"]) / "state.json").read_text(encoding="utf-8")
+        )
+
+        assert result["status"] == "human_required"
+        assert result["state"]["writelab_token"] == "[REDACTED]"
+        assert saved["writelab_token"] == "[REDACTED]"
+        assert saved["privacy_gate"]["sensitive_fields"] == ["writelab_token"]
+
+    def test_execute_authorized_paragraph_text_can_continue_with_redaction(self, tmp_base):
+        run = create_paper_run("task-exeauth", base_dir=tmp_base)
+        result = execute_paper_run(
+            run["run_id"], base_dir=tmp_base,
+            state_overrides={
+                "writelab_mode": "mock",
+                "paragraph_text": "authorized manuscript paragraph",
+                "runtime_authorization": sensitive_input_authorization("paragraph_text"),
+                "expression_issues": [],
+                "paragraph_issues": [],
+            },
+        )
+        saved = json.loads(
+            (Path(result["state"]["run_dir"]) / "state.json").read_text(encoding="utf-8")
+        )
+
+        assert result["status"] == "completed"
+        assert result["state"]["paragraph_text"] == "[REDACTED]"
+        assert saved["paragraph_text"] == "[REDACTED]"
+        assert "privacy_gate" not in saved
 
     def test_execute_returns_warnings_list(self, tmp_base):
         run = create_paper_run("task-warn", base_dir=tmp_base)
