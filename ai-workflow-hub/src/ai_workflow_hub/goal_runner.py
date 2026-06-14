@@ -7,6 +7,7 @@ batch dispatch is suppressed.
 
 from __future__ import annotations
 
+from fnmatch import fnmatchcase
 import json
 import logging
 from pathlib import Path
@@ -23,6 +24,75 @@ _logger = logging.getLogger(__name__)
 # Batch statuses that mean a batch should NOT be re-executed.
 # Consistent with task_queue._TERMINAL_STATUSES semantics.
 _SKIP_BATCH_STATUSES = frozenset({"passed", "running", "human_required"})
+
+
+def _normalize_scope_path(path: Any) -> str:
+    normalized = str(path or "").strip().replace("\\", "/")
+    while normalized.startswith("./"):
+        normalized = normalized[2:]
+    return normalized.strip("/")
+
+
+def _scope_values(value: Any) -> list[str]:
+    if isinstance(value, str):
+        return [_normalize_scope_path(value)]
+    if isinstance(value, list):
+        return [_normalize_scope_path(v) for v in value if _normalize_scope_path(v)]
+    return []
+
+
+def _batch_write_scope(batch: dict[str, Any]) -> list[str]:
+    patterns: list[str] = []
+    patterns.extend(_scope_values(batch.get("allowed_files", [])))
+    patterns.extend(_scope_values(batch.get("write_set", [])))
+    conflict_registry = batch.get("conflict_registry", {})
+    if isinstance(conflict_registry, dict):
+        patterns.extend(_scope_values(conflict_registry.get("write_set", [])))
+    return list(dict.fromkeys(p for p in patterns if p))
+
+
+def _path_matches_scope(path: str, pattern: str) -> bool:
+    candidate = _normalize_scope_path(path)
+    scope = _normalize_scope_path(pattern)
+    if not candidate or not scope:
+        return False
+    if scope in {"*", "**"}:
+        return True
+    if scope.endswith("/**"):
+        prefix = scope[:-3].rstrip("/")
+        return candidate == prefix or candidate.startswith(prefix + "/")
+    if any(ch in scope for ch in "*?[]"):
+        return fnmatchcase(candidate, scope)
+    return candidate == scope or candidate.startswith(scope + "/")
+
+
+def _evaluate_batch_scope(changed_files: list[str], batch: dict[str, Any]) -> dict[str, Any]:
+    allowed_patterns = _batch_write_scope(batch)
+    forbidden_patterns = _scope_values(batch.get("forbidden_files", []))
+    out_of_scope = [
+        f for f in changed_files
+        if not any(_path_matches_scope(f, pattern) for pattern in allowed_patterns)
+    ]
+    forbidden = [
+        f for f in changed_files
+        if any(_path_matches_scope(f, pattern) for pattern in forbidden_patterns)
+    ]
+    return {
+        "diff_scope_ok": not out_of_scope and not forbidden,
+        "out_of_scope": out_of_scope,
+        "forbidden": forbidden,
+        "allowed_patterns": allowed_patterns,
+        "forbidden_patterns": forbidden_patterns,
+    }
+
+
+def _scope_failure_reasons(scope_result: dict[str, Any]) -> list[str]:
+    reasons = []
+    if scope_result.get("out_of_scope"):
+        reasons.append(f"out of scope: {scope_result['out_of_scope']}")
+    if scope_result.get("forbidden"):
+        reasons.append(f"forbidden scope: {scope_result['forbidden']}")
+    return reasons
 
 
 def run_goal(
@@ -96,9 +166,9 @@ def run_goal(
             continue
 
         # Pre-flight: batch boundary required
-        if not b.get("allowed_files"):
-            update_batch_status(goal_id, bid, "blocked", review_result="missing allowed_files")
-            results.append({"batch": bid, "status": "blocked", "reason": "missing allowed_files"})
+        if not _batch_write_scope(b):
+            update_batch_status(goal_id, bid, "blocked", review_result="missing allowed_files/write_set")
+            results.append({"batch": bid, "status": "blocked", "reason": "missing allowed_files/write_set"})
             continue
 
         # Destructive batch requires backup
@@ -176,9 +246,8 @@ def run_goal(
                 s = json.loads(sf.read_text(encoding="utf-8"))
                 changed = s.get("changed_files", [])
 
-            allowed = b.get("allowed_files", [])
-            out_of_scope = [f for f in changed if f not in allowed]
-            diff_ok = len(out_of_scope) == 0
+            scope_result = _evaluate_batch_scope(changed, b)
+            diff_ok = scope_result["diff_scope_ok"]
 
             batch_passed = v["evidence_ok"] and v["chain_trusted"] and v["final_report_consistent"] and diff_ok
 
@@ -189,7 +258,7 @@ def run_goal(
                     if not v["evidence_ok"]: reasons.append("evidence missing")
                     if not v["chain_trusted"]: reasons.append("chain NOT_TRUSTED")
                     if not v["final_report_consistent"]: reasons.append("report inconsistent")
-                    if not diff_ok: reasons.append(f"out of scope: {out_of_scope}")
+                    reasons.extend(_scope_failure_reasons(scope_result))
                     _logger.info("run_goal: batch %s evidence/scope check failed, retry %d/%d: %s",
                                  bid, batch_attempt, max_batch_retries, "; ".join(reasons))
                     b["batch_retry_count"] = batch_attempt
@@ -199,7 +268,7 @@ def run_goal(
                 if not v["evidence_ok"]: reasons.append("evidence missing")
                 if not v["chain_trusted"]: reasons.append("chain NOT_TRUSTED")
                 if not v["final_report_consistent"]: reasons.append("report inconsistent")
-                if not diff_ok: reasons.append(f"out of scope: {out_of_scope}")
+                reasons.extend(_scope_failure_reasons(scope_result))
                 if not reasons: reasons.append("unknown")
                 update_batch_status(goal_id, bid, "failed", run_id=run_id,
                                    review_result="; ".join(reasons),
@@ -393,9 +462,8 @@ def sync_goal_runs(goal_id: str, project_id: str = "test-repo",
             ev = recover_run_evidence(project_id, rid)
             if ev.get("changed_files"):  # always do scope check, even if state already populated
                 changed = ev.get("changed_files", [])
-                allowed = b.get("allowed_files", [])
-                out = [f for f in changed if f not in allowed]
-                diff_ok = len(out) == 0
+                scope_result = _evaluate_batch_scope(changed, b)
+                diff_ok = scope_result["diff_scope_ok"]
                 # Status reconciliation: stale running -> blocked/review_required
                 # Trigger on evidence availability, not on ev.recovered (may be False after prior recovery)
                 curr_status = b.get("status", "?")
@@ -406,7 +474,7 @@ def sync_goal_runs(goal_id: str, project_id: str = "test-repo",
                     review_prefix = "RECOVERED_EVIDENCE_REVIEW_REQUIRED"
                     if not diff_ok:
                         new_status = "failed"
-                        review_prefix += f"; out of scope: {out}"
+                        review_prefix += "; " + "; ".join(_scope_failure_reasons(scope_result))
                     update_batch_status(goal_id, bid, new_status,
                                        run_id=rid, task_id=tid,
                                        changed_files=changed,
@@ -418,8 +486,8 @@ def sync_goal_runs(goal_id: str, project_id: str = "test-repo",
                     _update_run_state_with_recovery(project_id, rid, new_status)
                 else:
                     review_extra = ""
-                    if not diff_ok and out:
-                        review_extra = f"; out of scope: {out}"
+                    if not diff_ok:
+                        review_extra = "; " + "; ".join(_scope_failure_reasons(scope_result))
                     update_batch_status(goal_id, bid, b.get("status", "?"),
                                        run_id=rid, task_id=tid,
                                        changed_files=changed,
@@ -471,8 +539,8 @@ def _build_batch_description(batch: dict) -> str:
     for t in batch.get("included_tasks", []):
         lines.append(f"- {t}")
     lines.append("")
-    lines.append("### ALLOWED FILES (do NOT touch anything else):")
-    for f in batch.get("allowed_files", []):
+    lines.append("### WRITE SCOPE (do NOT touch anything else):")
+    for f in _batch_write_scope(batch):
         lines.append(f"- `{f}`")
     lines.append("")
     lines.append("### FORBIDDEN:")
