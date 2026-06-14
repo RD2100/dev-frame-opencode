@@ -2507,6 +2507,30 @@ def _deep_redact(obj):
         return _redact_str(obj)
     return obj
 
+def _paper_acceptance_status(state: dict[str, Any]) -> str:
+    """Return the acceptance status, independent from workflow status."""
+    status = state.get("acceptance_status", "")
+    if status:
+        return str(status)
+    acceptance = state.get("acceptance_result", {})
+    if isinstance(acceptance, dict):
+        return str(acceptance.get("status", "") or "")
+    return ""
+
+def _paper_is_final_acceptance(acceptance_status: str) -> bool:
+    """Only a structured accepted status can be treated as final acceptance."""
+    return acceptance_status == "accepted"
+
+def _paper_final_acceptance_label(acceptance_status: str) -> str:
+    return "yes" if _paper_is_final_acceptance(acceptance_status) else "no"
+
+def _print_paper_acceptance_boundary(state: dict[str, Any]) -> None:
+    """Print CLI-safe acceptance fields without upgrading workflow status."""
+    acceptance_status = _paper_acceptance_status(state)
+    if acceptance_status:
+        console.print(f"  Acceptance: {acceptance_status}")
+    console.print(f"  Final acceptance: {_paper_final_acceptance_label(acceptance_status)}")
+
 def _scan_paper_audit_sensitive_file(path: Path, arcname: str) -> list[dict[str, str]]:
     """Return privacy findings for a text artifact before audit ZIP packaging.
 
@@ -2622,6 +2646,7 @@ def paper_run(
             "status": status,
             "task_id": state.get("task_id", ""),
             "acceptance_status": redacted.get("acceptance_status", ""),
+            "final_acceptance": _paper_is_final_acceptance(_paper_acceptance_status(redacted)),
             "blocking_count": redacted.get("blocking_count", 0),
             "executed_nodes": redacted.get("executed_nodes", []),
             "gate_artifact": result.get("gate_artifact", ""),
@@ -2637,6 +2662,7 @@ def paper_run(
     console.print(f"\n[bold [{sc}]]Status: {status}[/{sc}]")
     console.print(f"  Run ID: {result['run_id']}")
     console.print(f"  Task:   {state.get('task_id', '')}")
+    _print_paper_acceptance_boundary(redacted)
 
     executed = redacted.get("executed_nodes", [])
     if executed:
@@ -2695,6 +2721,7 @@ def paper_resume(
     console.print(f"  Run ID:   {result['run_id']}")
     console.print(f"  Decision: {state.get('human_gate_decision', decision)}")
     console.print(f"  Round:    {state.get('decision_round', 0)}")
+    _print_paper_acceptance_boundary(redacted)
 
     executed = redacted.get("executed_nodes", [])
     if executed:
@@ -2743,6 +2770,10 @@ def paper_status(
     console.print(f"  Task:       {redacted_info.get('task_id', '')}")
     console.print(f"  Project:    {redacted_info.get('project_id', '')}")
     console.print(f"  Acceptance: {redacted_info.get('acceptance_status', '')}")
+    console.print(
+        f"  Final acceptance: "
+        f"{_paper_final_acceptance_label(_paper_acceptance_status(redacted_info))}"
+    )
     console.print(f"  Blocking:   {redacted_info.get('blocking_count', 0)}")
     console.print(f"  Decision:   {redacted_info.get('human_gate_decision', '')}")
     console.print(f"  Round:      {redacted_info.get('decision_round', 0)}")
@@ -2921,6 +2952,7 @@ def paper_go(
             "task_id": task_id,
             "project_id": project_id,
             "acceptance_status": redacted.get("acceptance_status", ""),
+            "final_acceptance": _paper_is_final_acceptance(_paper_acceptance_status(redacted)),
             "blocking_count": redacted.get("blocking_count", 0),
             "executed_nodes": redacted.get("executed_nodes", []),
             "gate_artifact": result.get("gate_artifact", ""),
@@ -2933,6 +2965,7 @@ def paper_go(
           "blocked": "red"}.get(status, "")
     console.print(f"\n[bold [{sc}]]Status: {status}[/{sc}]")
     console.print(f"  Run ID: {run_id}")
+    _print_paper_acceptance_boundary(redacted)
 
     executed = redacted.get("executed_nodes", [])
     if executed:
@@ -3104,6 +3137,7 @@ def paper_validate(
         output = {
             "run_id": safe_id,
             "status": acceptance.get("status", "unknown"),
+            "final_acceptance": _paper_is_final_acceptance(acceptance.get("status", "")),
             "valid": len(errors) == 0,
             "validation_errors": _deep_redact(errors),
         }
@@ -3115,6 +3149,7 @@ def paper_validate(
           "blocked": "red", "human_required": "yellow",
           "needs_more_evidence": "yellow"}.get(status, "dim")
     console.print(f"[bold {sc}]Acceptance: {status}[/bold {sc}]")
+    console.print(f"Final acceptance: {_paper_final_acceptance_label(status)}")
 
     if errors:
         console.print(f"[red]Validation FAILED -- {len(errors)} error(s):[/red]")
@@ -3123,6 +3158,8 @@ def paper_validate(
         raise typer.Exit(1)
     else:
         console.print(f"[green]Validation PASSED -- acceptance result is well-formed[/green]")
+        if not _paper_is_final_acceptance(status):
+            console.print("[yellow]Validation is schema-only; this status is not final acceptance.[/yellow]")
 
     reasons = acceptance.get("reasons", [])
     if reasons:
@@ -3384,6 +3421,7 @@ def paper_report(
 
     # --- Acceptance result ---
     acceptance = state.get("acceptance_result", {})
+    acceptance_status = str(acceptance.get("status", "unknown"))
 
     # --- Build unified report ---
     report = {
@@ -3394,11 +3432,12 @@ def paper_report(
         "project_id": project_id,
         "workflow_type": state.get("workflow_type", "paper"),
         "run_status": state.get("status", "unknown"),
+        "final_acceptance": _paper_is_final_acceptance(acceptance_status),
         "created_at": state.get("created_at", ""),
         "updated_at": state.get("updated_at", ""),
         "executed_nodes": _deep_redact(state.get("executed_nodes", [])),
         "acceptance": _deep_redact({
-            "status": acceptance.get("status", "unknown"),
+            "status": acceptance_status,
             "reasons": acceptance.get("reasons", []),
             "blocking_count": state.get("blocking_count", 0),
             "non_blocking_count": state.get("non_blocking_count", 0),
@@ -3491,7 +3530,8 @@ def paper_report(
         f"**Task**: {task_id}",
         f"**Project**: {project_id}",
         f"**Status**: `{state.get('status', 'unknown')}`",
-        f"**Acceptance**: `{acceptance.get('status', 'unknown')}`",
+        f"**Acceptance**: `{acceptance_status}`",
+        f"**Final Acceptance**: `{_paper_final_acceptance_label(acceptance_status)}`",
         f"**Generated**: {report['generated_at']}",
         "",
         "---",

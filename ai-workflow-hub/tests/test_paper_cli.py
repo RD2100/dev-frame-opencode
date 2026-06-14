@@ -754,3 +754,137 @@ class TestA17L3Fix:
         assert result.exit_code == 0
         assert "raw secret text" not in result.output
         assert "[REDACTED]" in result.output
+
+
+# ===========================================================================
+# TestPaperCLIStatusSemantics
+# ===========================================================================
+
+class TestPaperCLIStatusSemantics:
+    """Workflow, acceptance, and artifact/schema status must stay separate."""
+
+    def test_run_completed_with_limitation_is_not_final_acceptance(self):
+        mock_result = {
+            "run_id": "paper-status-run",
+            "status": "completed",
+            "state": {
+                "task_id": "TASK-STATUS",
+                "executed_nodes": ["parser", "finalizer"],
+                "acceptance_status": "accepted_with_limitation",
+            },
+            "warnings": [],
+        }
+        with patch(f"{_RT_PATH}.execute_paper_run", return_value=mock_result), \
+             patch(f"{_RT_PATH}.sanitize_run_id", return_value="paper-status-run"), \
+             patch(f"{_RT_PATH}.redact_state", side_effect=lambda s: dict(s)):
+            result = _invoke(["paper", "run", "--run-id", "paper-status-run"])
+
+        assert result.exit_code == 0
+        assert "Status: completed" in result.output
+        assert "Acceptance: accepted_with_limitation" in result.output
+        assert "Final acceptance: no" in result.output
+
+    def test_go_completed_accepted_is_final_acceptance(self, tmp_path):
+        mock_create = {
+            "run_id": "paper-status-go",
+            "run_dir": str(tmp_path / "paper-status-go"),
+            "task_id": "TASK-STATUS",
+            "project_id": "",
+            "status": "created",
+        }
+        mock_execute = {
+            "run_id": "paper-status-go",
+            "status": "completed",
+            "state": {
+                "task_id": "TASK-STATUS",
+                "executed_nodes": ["parser", "finalizer"],
+                "acceptance_status": "accepted",
+            },
+            "warnings": [],
+        }
+        with patch(f"{_RT_PATH}.create_paper_run", return_value=mock_create), \
+             patch(f"{_RT_PATH}.execute_paper_run", return_value=mock_execute), \
+             patch(f"{_RT_PATH}.redact_state", side_effect=lambda s: dict(s)):
+            result = _invoke(["paper", "go", "--task", "TASK-STATUS"])
+
+        assert result.exit_code == 0
+        assert "Acceptance: accepted" in result.output
+        assert "Final acceptance: yes" in result.output
+
+    def test_status_completed_needs_more_evidence_is_not_final_acceptance(self):
+        mock_info = {
+            "run_id": "paper-status-needs",
+            "task_id": "TASK-STATUS",
+            "project_id": "",
+            "status": "completed",
+            "acceptance_status": "needs_more_evidence",
+            "blocking_count": 0,
+            "human_required": False,
+            "human_gate_decision": "",
+            "reviewer_id": "",
+            "decision_round": 0,
+            "executed_nodes": [],
+            "error_message": "",
+            "created_at": "",
+            "updated_at": "",
+        }
+        with patch(f"{_RT_PATH}.get_paper_run_status", return_value=mock_info), \
+             patch(f"{_RT_PATH}.sanitize_run_id", return_value="paper-status-needs"), \
+             patch(f"{_RT_PATH}.redact_state", side_effect=lambda s: dict(s)):
+            result = _invoke(["paper", "status", "--run-id", "paper-status-needs"])
+
+        assert result.exit_code == 0
+        assert "Acceptance: needs_more_evidence" in result.output
+        assert "Final acceptance: no" in result.output
+
+    def test_validate_passed_blocked_is_schema_only_not_final(self, tmp_path):
+        state = {
+            "task_id": "TASK-STATUS",
+            "status": "completed",
+            "acceptance_result": {
+                "status": "blocked",
+                "reasons": ["blocking issue remains"],
+                "blocking_issues": [],
+                "non_blocking_issues": [],
+                "required_next_actions": ["resolve blocking issue"],
+            },
+        }
+        _make_run_dir(tmp_path, "paper-status-validate", state)
+        with patch("ai_workflow_hub.cli._paper_runs_root", return_value=tmp_path), \
+             patch(f"{_RT_PATH}.sanitize_run_id", return_value="paper-status-validate"), \
+             patch("ai_workflow_hub.cli._paper_gate_api",
+                   return_value={"validate": lambda acceptance: []}):
+            result = _invoke(["paper", "validate", "--run-id", "paper-status-validate"])
+
+        assert result.exit_code == 0
+        assert "Validation PASSED" in result.output
+        assert "Acceptance: blocked" in result.output
+        assert "Final acceptance: no" in result.output
+        assert "schema-only" in result.output
+
+    def test_report_json_marks_non_accepted_as_not_final(self, tmp_path):
+        state = {
+            "task_id": "TASK-STATUS",
+            "project_id": "",
+            "status": "completed",
+            "acceptance_result": {
+                "status": "needs_more_evidence",
+                "reasons": ["evidence missing"],
+                "blocking_issues": [],
+                "non_blocking_issues": [],
+                "required_next_actions": ["add evidence"],
+            },
+        }
+        _make_run_dir(tmp_path, "paper-status-report", state)
+        with patch("ai_workflow_hub.cli._paper_runs_root", return_value=tmp_path), \
+             patch(f"{_RT_PATH}.sanitize_run_id", return_value="paper-status-report"):
+            result = _invoke([
+                "paper", "report", "--run-id", "paper-status-report",
+                "--json", "--no-save",
+            ])
+
+        assert result.exit_code == 0
+        parsed = json.loads(result.output)
+        assert parsed["run_status"] == "completed"
+        assert parsed["acceptance"]["status"] == "needs_more_evidence"
+        assert parsed["final_acceptance"] is False
