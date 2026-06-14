@@ -12,13 +12,11 @@ Uses dependency injection (_client_factory) with httpx.MockTransport
 to avoid async mocking issues with unittest.mock.patch.
 """
 
-import json
 import pytest
 import httpx
 
 from ai_workflow_hub.context_layer.adapters.writelab_client import (
     WriteLabLiteClient,
-    WriteLabCallResult,
     DEFAULT_BASE_URL,
     DEFAULT_TIMEOUT_EXPRESSION,
     DEFAULT_TIMEOUT_DIAGNOSIS,
@@ -58,6 +56,31 @@ def make_client_with_mock(
         return httpx.AsyncClient(transport=transport)
 
     return WriteLabLiteClient(_client_factory=factory, **kwargs)
+
+
+def sensitive_input_authorization(*fields: str) -> dict:
+    """Return explicit paper sensitive-input RuntimeAuthorization for tests."""
+    return {
+        "authorization_id": "auth-writelab-sensitive-001",
+        "task_id": "paper-sensitive-task",
+        "runtime": "other",
+        "mode": "dry_run",
+        "cwd": ".",
+        "command_argv": ["aihub", "paper", "run"],
+        "issued_at": "2026-06-15T00:00:00+00:00",
+        "authorized_by": "unit-test",
+        "human_gate_ref": "paper-human-gate-test",
+        "read_set": ["paper_sensitive_input"],
+        "write_set": [],
+        "forbidden_paths": [],
+        "preflight_status": "pass",
+        "prevention_level": "preflight_block",
+        "data_policy": {
+            "paper_sensitive_input": "explicit_allow",
+            "allowed_sensitive_fields": list(fields),
+            "redaction_required": True,
+        },
+    }
 
 
 # Mock expression response (mimics WriteLab Lite /api/analyze/expression)
@@ -164,6 +187,7 @@ class TestAnalyzeExpression:
             text="不是简单的否定，而是深层次的反思。",
             chapter="方法论",
             paragraph_index=2,
+            runtime_authorization=sensitive_input_authorization("paragraph_text"),
         )
 
         assert result.success is True
@@ -178,6 +202,7 @@ class TestAnalyzeExpression:
             text="一方面改革，另一方面稳定。",
             chapter="引言",
             paragraph_index=0,
+            runtime_authorization=sensitive_input_authorization("paragraph_text"),
         )
 
         for issue in result.issues:
@@ -201,6 +226,7 @@ class TestDiagnoseParagraph:
         result = await client.diagnose_paragraph(
             text="教育政策研究需要系统化的方法论框架。",
             expected_function="problem_statement",
+            runtime_authorization=sensitive_input_authorization("paragraph_text"),
             chapter="方法论",
             paragraph_index=0,
         )
@@ -217,6 +243,7 @@ class TestDiagnoseParagraph:
             expected_function="evidence_presentation",
             chapter="方法论",
             paragraph_index=1,
+            runtime_authorization=sensitive_input_authorization("paragraph_text"),
         )
 
         para_issues = [i for i in result.issues if i["issue_id"].startswith("wl-para-")]
@@ -245,11 +272,80 @@ class TestDiagnoseParagraph:
         result = await client.diagnose_paragraph(
             text="测试文本",
             expected_function="problem_statement",
+            runtime_authorization=sensitive_input_authorization("paragraph_text"),
         )
 
         assert result.success is True
         assert result.fallback_used is True
         assert result.diagnosis_source in ("degraded", "rules_fallback")
+
+
+# ===========================================================================
+# TestRuntimeAuthorization
+# ===========================================================================
+class TestRuntimeAuthorization:
+
+    @pytest.mark.asyncio
+    async def test_analyze_expression_blocks_without_authorization(self):
+        """Raw paper text must not be sent to WriteLab without RuntimeAuthorization."""
+        dispatch_called = False
+
+        def factory(**kw):
+            nonlocal dispatch_called
+            dispatch_called = True
+            return httpx.AsyncClient(transport=make_mock_transport({"POST": httpx.Response(200)}))
+
+        client = WriteLabLiteClient(_client_factory=factory)
+        result = await client.analyze_expression(text="Real paper paragraph")
+
+        assert dispatch_called is False
+        assert result.success is False
+        assert result.diagnosis_source == "authorization_required"
+        assert result.error == "paper_sensitive_input_requires_runtime_authorization"
+        assert result.issues[0]["issue_type"] == "privacy"
+        assert result.issues[0]["blocking"] is True
+        assert result.issues[0]["human_required"] is True
+
+    @pytest.mark.asyncio
+    async def test_diagnose_paragraph_blocks_without_authorization(self):
+        """Paragraph diagnosis must fail closed before building the HTTP payload."""
+        dispatch_called = False
+
+        def factory(**kw):
+            nonlocal dispatch_called
+            dispatch_called = True
+            return httpx.AsyncClient(transport=make_mock_transport({"POST": httpx.Response(200)}))
+
+        client = WriteLabLiteClient(_client_factory=factory)
+        result = await client.diagnose_paragraph(text="Real paper paragraph")
+
+        assert dispatch_called is False
+        assert result.success is False
+        assert result.diagnosis_source == "authorization_required"
+        assert result.issues[0]["issue_id"] == "wl-privacy-runtime-authorization-required"
+        assert "Real paper paragraph" not in result.issues[0]["evidence"]
+
+    @pytest.mark.asyncio
+    async def test_authorized_expression_dispatches_to_transport(self):
+        """Explicit RuntimeAuthorization allows the live call to continue."""
+        dispatch_called = False
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            nonlocal dispatch_called
+            dispatch_called = True
+            return httpx.Response(200, json=MOCK_EXPR_RESPONSE)
+
+        def factory(**kw):
+            return httpx.AsyncClient(transport=httpx.MockTransport(handler))
+
+        client = WriteLabLiteClient(_client_factory=factory)
+        result = await client.analyze_expression(
+            text="Authorized paper paragraph",
+            runtime_authorization=sensitive_input_authorization("paragraph_text"),
+        )
+
+        assert dispatch_called is True
+        assert result.success is True
 
 
 # ===========================================================================
@@ -264,7 +360,10 @@ class TestServiceUnavailable:
             base_url="http://127.0.0.1:19999",  # nothing listening
             timeout_expression=1.0,
         )
-        result = await client.analyze_expression(text="测试")
+        result = await client.analyze_expression(
+            text="测试",
+            runtime_authorization=sensitive_input_authorization("paragraph_text"),
+        )
 
         assert result.success is False
         assert result.diagnosis_source == "unavailable"
@@ -282,7 +381,11 @@ class TestServiceUnavailable:
             base_url="http://127.0.0.1:19999",
             timeout_expression=1.0,
         )
-        result = await client.diagnose_paragraph(text="测试", expected_function="conclusion")
+        result = await client.diagnose_paragraph(
+            text="测试",
+            expected_function="conclusion",
+            runtime_authorization=sensitive_input_authorization("paragraph_text"),
+        )
 
         assert result.success is False
         for issue in result.issues:
@@ -294,7 +397,10 @@ class TestServiceUnavailable:
         client = make_client_with_mock(
             {"POST": httpx.Response(500, json={"detail": "internal error"})}
         )
-        result = await client.diagnose_paragraph(text="测试")
+        result = await client.diagnose_paragraph(
+            text="测试",
+            runtime_authorization=sensitive_input_authorization("paragraph_text"),
+        )
 
         assert result.success is False
         assert result.diagnosis_source == "unavailable"
@@ -317,6 +423,7 @@ class TestIntegrationWithAdapter:
             expected_function="evidence_presentation",
             chapter="方法论",
             paragraph_index=1,
+            runtime_authorization=sensitive_input_authorization("paragraph_text"),
         )
 
         for issue in result.issues:
@@ -329,6 +436,7 @@ class TestIntegrationWithAdapter:
         result = await client.diagnose_paragraph(
             text="一方面改革，另一方面稳定。",
             expected_function="problem_statement",
+            runtime_authorization=sensitive_input_authorization("paragraph_text"),
         )
 
         for issue in result.issues:

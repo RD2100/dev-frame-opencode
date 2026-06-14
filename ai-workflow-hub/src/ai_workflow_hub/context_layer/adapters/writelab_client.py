@@ -17,6 +17,7 @@ Usage:
         expected_function="problem_statement",
         chapter="方法论",
         paragraph_index=0,
+        runtime_authorization=runtime_authorization,
     )
 """
 
@@ -29,7 +30,6 @@ import httpx
 
 from ai_workflow_hub.context_layer.adapters.writelab_adapter import (
     convert_expression_results,
-    convert_paragraph_results,
 )
 
 logger = logging.getLogger(__name__)
@@ -42,6 +42,33 @@ DEFAULT_BASE_URL = "http://127.0.0.1:8001"
 DEFAULT_TIMEOUT_EXPRESSION = 5.0    # pure rules, fast
 DEFAULT_TIMEOUT_DIAGNOSIS = 30.0    # may involve LLM
 DEFAULT_HEALTH_TIMEOUT = 3.0
+_PAPER_SENSITIVE_POLICY_EXPLICIT_ALLOW = "explicit_allow"
+_PAPER_TEXT_FIELD = "paragraph_text"
+_PRIVACY_GATE_REASON = "paper_sensitive_input_requires_runtime_authorization"
+
+
+def _has_sensitive_input_authorization(
+    runtime_authorization: dict[str, Any] | None,
+    sensitive_fields: set[str],
+) -> bool:
+    """Check explicit RuntimeAuthorization before sending raw paper text."""
+    if not isinstance(runtime_authorization, dict):
+        return False
+    if runtime_authorization.get("preflight_status") != "pass":
+        return False
+    if not runtime_authorization.get("human_gate_ref"):
+        return False
+
+    data_policy = runtime_authorization.get("data_policy")
+    if not isinstance(data_policy, dict):
+        return False
+    if data_policy.get("paper_sensitive_input") != _PAPER_SENSITIVE_POLICY_EXPLICIT_ALLOW:
+        return False
+    if data_policy.get("redaction_required") is not True:
+        return False
+
+    allowed_fields = set(data_policy.get("allowed_sensitive_fields") or [])
+    return sensitive_fields.issubset(allowed_fields)
 
 
 # ---------------------------------------------------------------------------
@@ -53,7 +80,7 @@ class WriteLabCallResult:
     """Result of a WriteLab Lite API call."""
     success: bool
     issues: list[dict[str, Any]] = field(default_factory=list)
-    diagnosis_source: str = "unknown"   # "llm" | "rules_fallback" | "degraded" | "unavailable"
+    diagnosis_source: str = "unknown"   # "llm" | "rules_fallback" | "degraded" | "unavailable" | "authorization_required"
     fallback_used: bool = False
     error: str | None = None
     version_info: dict[str, Any] | None = None
@@ -124,12 +151,23 @@ class WriteLabLiteClient:
         chapter: str = "",
         section: str = "",
         paragraph_index: int = 0,
+        runtime_authorization: dict[str, Any] | None = None,
     ) -> WriteLabCallResult:
         """Analyze expression risks only (fast, no LLM).
 
         Returns WriteLabCallResult with PaperReviewIssue[] in .issues.
         On failure, returns degraded result with a single warning issue.
         """
+        auth_result = self._sensitive_input_authorization_result(
+            text=text,
+            chapter=chapter,
+            section=section,
+            paragraph_index=paragraph_index,
+            runtime_authorization=runtime_authorization,
+        )
+        if auth_result is not None:
+            return auth_result
+
         try:
             async with self._client_factory(timeout=self.timeout_expression) as client:
                 resp = await client.post(
@@ -177,12 +215,23 @@ class WriteLabLiteClient:
         paragraph_index: int = 0,
         rewrite_goals: str | None = None,
         paper_context: str | None = None,
+        runtime_authorization: dict[str, Any] | None = None,
     ) -> WriteLabCallResult:
         """Full paragraph diagnosis (expression + LLM paragraph diagnosis).
 
         Returns WriteLabCallResult with PaperReviewIssue[] in .issues.
         On failure, returns degraded result with a single warning issue.
         """
+        auth_result = self._sensitive_input_authorization_result(
+            text=text,
+            chapter=chapter,
+            section=section,
+            paragraph_index=paragraph_index,
+            runtime_authorization=runtime_authorization,
+        )
+        if auth_result is not None:
+            return auth_result
+
         try:
             payload: dict[str, Any] = {
                 "paragraph": text,
@@ -292,6 +341,50 @@ class WriteLabLiteClient:
         except Exception as exc:
             logger.warning("WriteLab paragraph diagnosis failed: %s", exc)
             return self._degraded_result(str(exc))
+
+    def _sensitive_input_authorization_result(
+        self,
+        *,
+        text: str,
+        chapter: str,
+        section: str,
+        paragraph_index: int,
+        runtime_authorization: dict[str, Any] | None,
+    ) -> WriteLabCallResult | None:
+        """Return a blocking privacy issue unless raw paper text is authorized."""
+        if not text:
+            return None
+        if _has_sensitive_input_authorization(runtime_authorization, {_PAPER_TEXT_FIELD}):
+            return None
+
+        issue = {
+            "issue_id": "wl-privacy-runtime-authorization-required",
+            "issue_type": "privacy",
+            "severity": "critical",
+            "location": {
+                "chapter": chapter,
+                "section": section,
+                "paragraph_index": paragraph_index,
+            },
+            "evidence": (
+                "WriteLab live analysis was blocked before HTTP dispatch because "
+                "raw paper text lacks explicit RuntimeAuthorization."
+            ),
+            "recommendation": (
+                "Provide RuntimeAuthorization.data_policy.paper_sensitive_input="
+                "explicit_allow with paragraph_text in allowed_sensitive_fields, "
+                "redaction_required=true, and human_gate_ref before using live WriteLab."
+            ),
+            "blocking": True,
+            "human_required": True,
+        }
+        return WriteLabCallResult(
+            success=False,
+            issues=[issue],
+            diagnosis_source="authorization_required",
+            fallback_used=False,
+            error=_PRIVACY_GATE_REASON,
+        )
 
     def _degraded_result(self, error_msg: str) -> WriteLabCallResult:
         """Return a degraded warning issue when WriteLab is unavailable.
