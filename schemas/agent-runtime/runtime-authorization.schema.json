@@ -1,0 +1,144 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "RuntimeAuthorization",
+  "description": "Preflight authorization envelope for a controlled coding runtime such as opencode. This contract records what the runtime is allowed to attempt before it starts. It does not prove that writes were prevented unless the implementation enforces the declared write_set before filesystem mutation.",
+  "type": "object",
+  "required": [
+    "authorization_id",
+    "task_id",
+    "runtime",
+    "mode",
+    "cwd",
+    "command_argv",
+    "issued_at",
+    "authorized_by",
+    "write_set",
+    "forbidden_paths",
+    "preflight_status",
+    "prevention_level"
+  ],
+  "properties": {
+    "authorization_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Unique authorization record identifier."
+    },
+    "task_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "TaskSpec identifier this authorization covers."
+    },
+    "runtime": {
+      "type": "string",
+      "enum": ["opencode", "codex_direct", "backup_model", "other"],
+      "description": "Runtime being authorized."
+    },
+    "mode": {
+      "type": "string",
+      "enum": ["dry_run", "apply"],
+      "description": "dry_run must not mutate files; apply may mutate only within authorized boundaries."
+    },
+    "cwd": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Working directory for the runtime process."
+    },
+    "command_argv": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string" },
+      "description": "Exact argv vector to execute. Shell-string commands are not sufficient for controlled runtime authorization."
+    },
+    "issued_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO8601 timestamp when authorization was issued."
+    },
+    "expires_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Optional ISO8601 timestamp after which the authorization is no longer valid."
+    },
+    "authorized_by": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Human, planner, or gate identity that authorized the runtime invocation."
+    },
+    "human_gate_ref": {
+      "type": "string",
+      "description": "Reference to a human gate record when human approval is required."
+    },
+    "read_set": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Files or directories the runtime may read for this task."
+    },
+    "write_set": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Files or directories the runtime may modify. Empty means no writes are authorized."
+    },
+    "forbidden_paths": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Files or directories the runtime must not modify."
+    },
+    "protected_paths": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Paths that require stronger review, such as tests, governance files, secrets, deployment, or production configuration."
+    },
+    "constraints": {
+      "type": "object",
+      "properties": {
+        "max_changed_files": { "type": "integer", "minimum": 0 },
+        "max_diff_lines": { "type": "integer", "minimum": 0 },
+        "timeout_seconds": { "type": "integer", "minimum": 1 },
+        "network_policy": {
+          "type": "string",
+          "enum": ["forbidden", "inherited", "explicit_allow"]
+        },
+        "git_mutation_policy": {
+          "type": "string",
+          "enum": ["forbidden", "human_gated", "explicit_allow"]
+        },
+        "secrets_policy": {
+          "type": "string",
+          "enum": ["no_secrets_in_prompt_or_logs", "redacted_only"]
+        }
+      },
+      "additionalProperties": false
+    },
+    "preflight_status": {
+      "type": "string",
+      "enum": ["pass", "blocked", "human_required"],
+      "description": "Preflight authorization result before runtime invocation."
+    },
+    "prevention_level": {
+      "type": "string",
+      "enum": ["prompt_only", "preflight_block", "filesystem_enforced"],
+      "description": "Highest prevention mechanism in place before writes occur. prompt_only or preflight_block must not be described as filesystem write prevention."
+    },
+    "notes": {
+      "type": "string",
+      "description": "Additional reviewer notes about authorization boundaries."
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "mode": { "const": "apply" },
+          "preflight_status": { "const": "pass" }
+        },
+        "required": ["mode", "preflight_status"]
+      },
+      "then": {
+        "properties": {
+          "write_set": { "minItems": 1 }
+        }
+      }
+    }
+  ],
+  "additionalProperties": false
+}

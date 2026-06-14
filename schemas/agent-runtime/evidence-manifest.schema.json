@@ -1,0 +1,111 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "EvidenceManifest",
+  "description": "Manifest for a bounded evidence artifact set, including ZIP review packages and runtime evidence directories. EvidenceManifest records artifact identity and integrity; it does not grant final acceptance by itself.",
+  "type": "object",
+  "required": [
+    "manifest_id",
+    "run_id",
+    "created_at",
+    "producer",
+    "status",
+    "artifacts"
+  ],
+  "properties": {
+    "manifest_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "run_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "producer": {
+      "type": "string",
+      "minLength": 1
+    },
+    "status": {
+      "type": "string",
+      "enum": ["collected", "verified", "disputed", "blocked"]
+    },
+    "artifact_order": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Canonical artifact order when order is part of the review contract."
+    },
+    "zip_review": {
+      "type": "object",
+      "description": "Reviewer-side ZIP metadata and safety checks when the manifest covers a ZIP artifact.",
+      "properties": {
+        "zip_path": { "type": "string" },
+        "zip_sha256": { "type": "string" },
+        "entry_count": { "type": "integer", "minimum": 0 },
+        "total_uncompressed_bytes": { "type": "integer", "minimum": 0 },
+        "max_entry_bytes": { "type": "integer", "minimum": 0 },
+        "duplicate_entries": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "path_traversal_entries": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "unexpected_entries": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "missing_required_entries": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      },
+      "additionalProperties": false
+    },
+    "artifacts": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["path", "artifact_type", "sha256", "size_bytes"],
+        "properties": {
+          "path": { "type": "string" },
+          "artifact_type": {
+            "type": "string",
+            "enum": ["log", "diff", "report", "output", "manifest", "zip", "source", "fixture", "other"]
+          },
+          "sha256": { "type": "string" },
+          "size_bytes": { "type": "integer", "minimum": 0 },
+          "freshness": {
+            "type": "string",
+            "enum": ["historical", "current", "stale_or_unknown"]
+          },
+          "notes": { "type": "string" }
+        },
+        "additionalProperties": false
+      }
+    },
+    "contract_checks": {
+      "type": "object",
+      "description": "Optional source-level checks that bind evidence to the expected contract version.",
+      "properties": {
+        "schema_version": { "type": "string" },
+        "required_comments": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "verdict_chain_range": { "type": "string" },
+        "known_flaky_hash": { "type": "string" },
+        "test_inventory_count": { "type": "integer", "minimum": 0 }
+      },
+      "additionalProperties": false
+    },
+    "notes": {
+      "type": "string"
+    }
+  },
+  "additionalProperties": false
+}

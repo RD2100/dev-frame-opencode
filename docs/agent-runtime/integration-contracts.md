@@ -411,6 +411,82 @@ MemoryUpdateRecord (independent, proposed-only in Phase 0-5)
 
 ---
 
+## Phase 1B Extension: Controlled Runtime Boundary
+
+These contracts extend the core 8 without changing their status. They are used to describe
+controlled coding runtime candidates such as `opencode`.
+
+### RuntimeAuthorization
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `authorization_id` | string | Unique authorization record |
+| `task_id` | string | TaskSpec covered by this authorization |
+| `runtime` | enum | `opencode`, `codex_direct`, `backup_model`, or `other` |
+| `mode` | enum | `dry_run` or `apply` |
+| `cwd` | string | Runtime working directory |
+| `command_argv` | string[] | Exact argv vector; shell-string commands are not sufficient |
+| `authorized_by` | string | Human, planner, or gate identity |
+| `read_set` | string[] | Files or directories the runtime may read |
+| `write_set` | string[] | Files or directories the runtime may modify |
+| `forbidden_paths` | string[] | Paths the runtime must not modify |
+| `protected_paths` | string[] | Paths requiring stronger review |
+| `constraints` | object | Timeout, max diff, max file count, network, git mutation, and secrets policy |
+| `preflight_status` | enum | `pass`, `blocked`, or `human_required` |
+| `prevention_level` | enum | `prompt_only`, `preflight_block`, or `filesystem_enforced` |
+
+Validation rules:
+
+- `apply` with `preflight_status=pass` requires a non-empty `write_set`.
+- `prevention_level=prompt_only` means the boundary is instruction-only.
+- `prevention_level=preflight_block` means unsafe tasks can be stopped before invocation, but authorized runs are still not write-sandboxed.
+- Only `prevention_level=filesystem_enforced` may be described as pre-write filesystem prevention.
+- Current `opencode` integration may claim workflow-bounded invocation and post-run detection evidence; it must not claim that the runtime can only write `write_set` unless a filesystem enforcement layer is implemented and verified.
+
+### EvidenceManifest
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `manifest_id` | string | Unique manifest identifier |
+| `run_id` | string | RunSpec or evidence run this manifest describes |
+| `producer` | string | Component that produced the manifest |
+| `status` | enum | `collected`, `verified`, `disputed`, or `blocked` |
+| `artifact_order` | string[] | Canonical artifact order when order is part of the review contract |
+| `zip_review` | object | ZIP entry count, hashes, duplicate/path traversal/unexpected/missing entry checks |
+| `artifacts` | object[] | Path, type, SHA256, size, freshness, notes |
+| `contract_checks` | object | Optional schema, comment, verdict chain, known flaky, and inventory checks |
+
+EvidenceManifest records artifact identity and integrity. It does not grant final acceptance,
+and it does not replace independent reviewer artifacts.
+
+### ExecutionReport Runtime Fields
+
+ExecutionReport may embed:
+
+- `runtime_authorization`: the preflight RuntimeAuthorization used for invocation.
+- `runtime_observations`: post-run facts such as exit code, timeout, stdout/stderr logs,
+  diff path, changed files, outside-write-set paths, forbidden paths touched, and safety status.
+- `evidence_manifest`: the manifest for evidence artifacts referenced by the report.
+
+Negative cases that must not be reported as pass:
+
+- nonzero runtime exit code reported as pass
+- timeout with child process still running
+- missing stdout/stderr evidence paths
+- changed files outside `write_set`
+- forbidden path modified
+- safety status `human_gate` or `blocked` wrapped as pass
+- reviewer artifacts missing while ExecutionReport status is `pass`
+- external runtime fallback used without `fallback_record`
+
+Prevention vs detection boundary:
+
+- Preflight prevention blocks a run before invocation.
+- Post-run detection observes what happened after the runtime had a chance to write.
+- A post-run diff violation can block or escalate, but it is not proof that the write was prevented.
+
+---
+
 ## Appendix: System Integration Notes
 
 These are notes on external system interfaces. They are NOT core contracts.

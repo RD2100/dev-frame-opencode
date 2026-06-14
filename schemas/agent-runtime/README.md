@@ -23,6 +23,8 @@ This directory contains JSON Schema definitions for the core integration contrac
 | 12 | `chain-evidence.schema.json` | Role/session chain for an @go run |
 | 13 | `multi-agent-gate0-preflight.schema.json` | Read-only readiness report for multi-agent / multi-GPT pilot startup |
 | 14 | `multi-agent-dispatch-plan.schema.json` | Read-only first-wave worker assignment packet with conflict boundaries |
+| 15 | `runtime-authorization.schema.json` | Preflight authorization envelope for controlled coding runtimes such as opencode |
+| 16 | `evidence-manifest.schema.json` | Evidence artifact manifest with identity, integrity, ZIP metadata, and freshness boundaries |
 
 ## Constraints
 

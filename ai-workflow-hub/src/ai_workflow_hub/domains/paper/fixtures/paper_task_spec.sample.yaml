@@ -13,7 +13,7 @@ task_type: "draft"
 input_policy: "context_pack_only"
 constraints:
   - "不得使用未在 literature_notes 中出现的文献"
-  - "不得使用模板化表达（如'不是……而是……'结构超过2次）"
+  - "不得使用模板化表达（如“不是……而是……”结构超过 2 次）"
   - "段落长度控制在 150-300 字之间"
 acceptance_criteria:
   - "段落功能匹配度 >= 70%"

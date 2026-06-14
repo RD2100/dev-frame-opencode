@@ -133,6 +133,43 @@
         }
       },
       "additionalProperties": false
+    },
+    "runtime_authorization": {
+      "$ref": "./runtime-authorization.schema.json",
+      "description": "Preflight authorization envelope for an external or controlled coding runtime."
+    },
+    "runtime_observations": {
+      "type": "object",
+      "description": "Observed runtime facts after execution. These are detection facts, not proof of pre-write prevention.",
+      "properties": {
+        "exit_code": { "type": "integer" },
+        "timed_out": { "type": "boolean" },
+        "duration_seconds": { "type": "number" },
+        "stdout_log": { "type": "string" },
+        "stderr_log": { "type": "string" },
+        "diff_path": { "type": "string" },
+        "changed_files": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "outside_write_set": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "forbidden_paths_touched": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "post_run_safety_status": {
+          "type": "string",
+          "enum": ["pass", "human_gate", "blocked", "unknown"]
+        }
+      },
+      "additionalProperties": false
+    },
+    "evidence_manifest": {
+      "$ref": "./evidence-manifest.schema.json",
+      "description": "Manifest for evidence artifacts referenced by this report."
     }
   },
   "allOf": [
