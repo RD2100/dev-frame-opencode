@@ -2507,6 +2507,55 @@ def _deep_redact(obj):
         return _redact_str(obj)
     return obj
 
+def _scan_paper_audit_sensitive_file(path: Path, arcname: str) -> list[dict[str, str]]:
+    """Return privacy findings for a text artifact before audit ZIP packaging.
+
+    The finding deliberately omits matched values so the audit failure path does
+    not echo private paper text or tokens while explaining which artifact failed.
+    """
+    if path.suffix.lower() not in {".json", ".md", ".txt", ".yaml", ".yml"}:
+        return []
+
+    import re as _re
+
+    text = path.read_text(encoding="utf-8", errors="replace")
+    rules = [
+        (
+            "unredacted_sensitive_json_field",
+            _re.compile(
+                r'"(?:paragraph_text|writelab_token)"\s*:\s*'
+                r'"(?!\[REDACTED\]"|"\s*)[^"]+"',
+                _re.IGNORECASE,
+            ),
+        ),
+        (
+            "unredacted_sensitive_labeled_value",
+            _re.compile(
+                r"\b(?:paragraph_text|writelab_token)\b[ \t]*[:=][ \t]*"
+                r"(?!\[REDACTED\]\b|$)[^,\n;`}{]+",
+                _re.IGNORECASE,
+            ),
+        ),
+        (
+            "bearer_token",
+            _re.compile(r"\bAuthorization\s*:\s*Bearer\s+[A-Za-z0-9._-]+", _re.IGNORECASE),
+        ),
+        (
+            "writelab_live_paragraph_payload",
+            _re.compile(r'"paragraph"\s*:\s*"(?!\[REDACTED\]"|"\s*)[^"]+"', _re.IGNORECASE),
+        ),
+        (
+            "writelab_matched_text_payload",
+            _re.compile(r'"(?:matched_text|text_span)"\s*:\s*"(?!\[REDACTED\]"|"\s*)[^"]+"', _re.IGNORECASE),
+        ),
+    ]
+
+    findings: list[dict[str, str]] = []
+    for rule_name, pattern in rules:
+        if pattern.search(text):
+            findings.append({"path": arcname, "rule": rule_name})
+    return findings
+
 def _paper_runs_root() -> Path:
     """Return the paper runs root directory (shared with paper_runtime)."""
     return Path.home() / ".ai_workflow_hub" / "runs" / "paper"
@@ -4460,6 +4509,10 @@ def paper_audit(
                                      "description": "Closeout report generation failed",
                                      "min_schema_version": "1.2",
                                      "severity_class": "blocking"},
+        "sensitive_payload_detected": {"exit_code": 23, "reason_code": "SENSITIVE_PAYLOAD_DETECTED",
+                                       "description": "Audit bundle candidate contains unredacted paper sensitive payload",
+                                       "min_schema_version": "1.61",
+                                       "severity_class": "blocking"},
         "policy_hash_mismatch": {"exit_code": 30, "reason_code": "POLICY_HASH_MISMATCH",
                                  "description": "Policy file hash does not match expected",
                                  "min_schema_version": "1.2",
@@ -4494,7 +4547,7 @@ def paper_audit(
     # A62: Extended precedence with new failure types
     _FAILURE_PRECEDENCE: list[str] = [
         "missing_run_state", "invalid_run_id", "report_generation_failed",
-        "policy_hash_mismatch", "waiver_integrity_failed",
+        "sensitive_payload_detected", "policy_hash_mismatch", "waiver_integrity_failed",
         "signature_failure", "manifest_mismatch", "artifact_chain_integrity",
         "anchor_log_corruption", "filesystem_containment",
         "strict_audit", "completeness_strict",
@@ -4767,6 +4820,20 @@ def paper_audit(
             "omitted_files": omitted, "detected_at": timestamp, "run_id": safe_id,
         }, indent=2), encoding="utf-8")
         _to_add.append((omitted_path, "omitted-evidence.json"))
+
+    # Fail closed before packaging historical or externally edited sensitive artifacts.
+    _sensitive_findings: list[dict[str, str]] = []
+    for fpath, arcname in _to_add:
+        _sensitive_findings.extend(_scan_paper_audit_sensitive_file(fpath, arcname))
+    if _sensitive_findings:
+        _paths = sorted({f["path"] for f in _sensitive_findings})
+        _reason = "Sensitive paper payload detected in audit candidate: " + ", ".join(_paths[:8])
+        _msg(f"[red]{_reason}[/red]")
+        if as_json:
+            _json_out = _early_abort_json("sensitive_payload_detected", _reason)
+            _json_out["sensitive_findings"] = _sensitive_findings[:20]
+            _emit_json(_json_out)
+        raise typer.Exit(1)
 
     # A26->A28: check file sizes and warn for oversized files
     _max_bytes = (max_file_mb * 1024 * 1024) if max_file_mb and max_file_mb > 0 else _audit_max_file_bytes()

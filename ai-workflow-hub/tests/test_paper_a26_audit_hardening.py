@@ -310,6 +310,77 @@ class TestA26FallbackLedger:
 
 
 # ---------------------------------------------------------------------------
+# Sensitive payload fail-closed guard
+# ---------------------------------------------------------------------------
+
+class TestA26SensitivePayloadGuard:
+    def _invoke_existing_run(self, tmp_path, run_id, extra_args=None):
+        from typer.testing import CliRunner
+        from ai_workflow_hub.cli import app
+        from rich.console import Console
+
+        runner = CliRunner()
+        stdout_buf = io.StringIO()
+        stderr_buf = io.StringIO()
+        args = ["paper", "audit", "--run-id", run_id]
+        if extra_args:
+            args.extend(extra_args)
+
+        with patch(_RT_PATH, return_value=_fake_runtime()), \
+             patch(_PAPER_RUNS, return_value=tmp_path), \
+             patch("ai_workflow_hub.cli.init_env"), \
+             patch("ai_workflow_hub.cli.console", Console(file=stdout_buf, force_terminal=False)), \
+             patch("ai_workflow_hub.cli.err_console", Console(file=stderr_buf, force_terminal=False)):
+            result = runner.invoke(app, args, catch_exceptions=False)
+
+        return result, stdout_buf.getvalue(), stderr_buf.getvalue()
+
+    def test_audit_rejects_unredacted_state_json(self, tmp_path):
+        run_id = "a26-sensitive-state"
+        run_dir, state = _make_run_dir(tmp_path, run_id)
+        _write_json(run_dir / "closeout-report.json", {"v": 1, "run_id": run_id})
+        (run_dir / "closeout-report.md").write_text("# R", encoding="utf-8")
+        state["paragraph_text"] = "raw manuscript paragraph should not ship"
+        _write_json(run_dir / "state.json", state)
+
+        result, stdout, stderr = self._invoke_existing_run(tmp_path, run_id)
+
+        assert result.exit_code == 1
+        assert not list(run_dir.glob("audit-bundle-*.zip"))
+        combined = stdout + stderr
+        assert "Sensitive paper payload detected" in combined
+        assert "raw manuscript paragraph should not ship" not in combined
+
+    def test_audit_json_rejects_unredacted_ledger_token(self, tmp_path):
+        run_id = "a26-sensitive-ledger"
+        run_dir, state = _make_run_dir(tmp_path, run_id)
+        _write_json(run_dir / "closeout-report.json", {"v": 1, "run_id": run_id})
+        (run_dir / "closeout-report.md").write_text("# R", encoding="utf-8")
+        ledger_dir = tmp_path / "ledger"
+        ledger_dir.mkdir()
+        state["ledger_dir"] = str(ledger_dir)
+        _write_json(run_dir / "state.json", state)
+        _write_json(ledger_dir / f"{state['task_id']}_{run_id}.json", {
+            "issues": [{
+                "issue_id": "wl-token-leak",
+                "evidence": "writelab_token: token-secret-123",
+            }],
+        })
+
+        result, stdout, stderr = self._invoke_existing_run(
+            tmp_path, run_id, extra_args=["--json"],
+        )
+
+        assert result.exit_code == 1
+        parsed = json.loads(stdout)
+        assert parsed["failure_type"] == "sensitive_payload_detected"
+        assert parsed["failure_details"][0]["reason_code"] == "SENSITIVE_PAYLOAD_DETECTED"
+        assert parsed["sensitive_findings"][0]["path"] == "ledger.json"
+        assert "token-secret-123" not in stdout
+        assert "token-secret-123" not in stderr
+
+
+# ---------------------------------------------------------------------------
 # 6. File-size limit warnings
 # ---------------------------------------------------------------------------
 
