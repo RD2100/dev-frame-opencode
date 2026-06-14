@@ -412,12 +412,27 @@ class TestRunQueuedPaperTasks:
         from ai_workflow_hub.daemon import run_queued_tasks
 
         _seed_task("rq-code", workflow_type="coding", coding_backend="")
+        _find_in_store("rq-code")["daemon_write_authorized"] = True
 
         with patch("ai_workflow_hub.cli._execute_run") as mock_exec:
             result = run_queued_tasks()
 
         assert result["started"] == 1
         mock_exec.assert_called_once()
+
+    def test_coding_task_without_daemon_authorization_is_human_required(self):
+        from ai_workflow_hub.daemon import run_queued_tasks
+
+        _seed_task("rq-code-blocked", workflow_type="coding", coding_backend="")
+
+        with patch("ai_workflow_hub.cli._execute_run") as mock_exec:
+            result = run_queued_tasks()
+
+        assert result["started"] == 0
+        mock_exec.assert_not_called()
+        task = _find_in_store("rq-code-blocked")
+        assert task["status"] == "human_required"
+        assert "explicit write authorization" in task["blocked_reason"]
 
 
 # ===========================================================================
@@ -618,6 +633,7 @@ class TestMixedPaperCodingPriority:
 
         _seed_task("mix-urgent-paper", workflow_type="paper", priority="urgent")
         _seed_task("mix-normal-code", workflow_type="coding", priority="normal")
+        _find_in_store("mix-normal-code")["daemon_write_authorized"] = True
         _seed_task("mix-low-paper", workflow_type="paper", priority="low")
 
         paper_dispatched = []

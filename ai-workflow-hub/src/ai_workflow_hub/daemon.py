@@ -62,6 +62,30 @@ def dependencies_satisfied(task: dict[str, Any]) -> bool:
     return True
 
 
+def _daemon_write_execution_authorized(task: dict[str, Any]) -> tuple[bool, str]:
+    """Fail closed for daemon-triggered coding writes unless explicitly authorized."""
+    if task.get("workflow_type", "coding") != "coding":
+        return True, ""
+
+    risk = task.get("risk", "medium")
+    if risk == "high":
+        return False, "daemon coding execution blocked: high risk requires human gate"
+
+    if task.get("daemon_write_authorized") is True:
+        return True, ""
+
+    auth = task.get("daemon_authorization")
+    if isinstance(auth, dict):
+        if (
+            auth.get("preflight_status") == "pass"
+            and auth.get("allow_write_execution") is True
+            and auth.get("human_gate_ref")
+        ):
+            return True, ""
+
+    return False, "daemon coding execution requires explicit write authorization"
+
+
 def mark_stale_running_tasks() -> int:
     """标记 stale running → failed."""
     cfg = _daemon_config()
@@ -111,6 +135,16 @@ def run_queued_tasks(project_id: str | None = None) -> dict[str, Any]:
             mark_task_finished(t["id"], "blocked",
                                blocked_reason=f"max retries ({max_retries}) exceeded")
             _daemon_log(f"BLOCK {t['id']}: retry_count={rc} > max={max_retries}")
+            continue
+
+        allowed, reason = _daemon_write_execution_authorized(t)
+        if not allowed:
+            mark_task_finished(t["id"], "human_required", blocked_reason=reason)
+            _daemon_log(f"BLOCK {t['id']}: {reason}")
+            from .audit import audit_log as _audit
+            _audit("daemon.task_blocked", result="HUMAN_REQUIRED", allowed=False,
+                   task_id=t["id"], project_id=t.get("project_id", ""),
+                   reason=reason, workflow_type=t.get("workflow_type", "coding"))
             continue
 
         project = find_project(t["project_id"])
@@ -167,10 +201,8 @@ def _execute_one_task(task: dict[str, Any]) -> None:
         from .cli import _execute_run
         project_id = task["project_id"]
         task_id = task["id"]
-        backend = task.get("coding_backend", "")
         _execute_run(project_id=project_id, task_id=task_id,
-                     apply_changes=True, run_tests=False,
-                     coding_backend=backend)
+                     apply_changes=True, run_tests=False)
 
 
 # ---------------------------------------------------------------------------

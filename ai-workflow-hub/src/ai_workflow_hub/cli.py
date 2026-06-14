@@ -579,12 +579,74 @@ def _load_task_spec(path: Path) -> dict[str, Any]:
         raise typer.Exit(1)
     return data
 
+def _is_allowed_task_spec_verification_command(command: str) -> tuple[bool, str]:
+    """Allow only structured local verification commands from TaskSpec verify."""
+    import shlex as _shlex
+
+    stripped = command.strip()
+    if not stripped:
+        return False, "empty verification command"
+
+    shell_tokens = ("&&", "||", ";", "|", ">", "<", "`", "$(", "\n", "\r")
+    if any(token in stripped for token in shell_tokens):
+        return False, "shell operators are not allowed in TaskSpec verification"
+
+    try:
+        parts = _shlex.split(stripped, posix=False)
+    except ValueError as exc:
+        return False, f"cannot parse verification command: {exc}"
+    if not parts:
+        return False, "empty verification command"
+
+    exe = Path(str(parts[0]).strip("\"'")).name.lower()
+    args = [str(p).strip("\"'") for p in parts[1:]]
+    write_flags = {
+        "--fix", "--fix-only", "--write", "--output", "--out-dir",
+        "--emit", "--emit-json", "-o",
+    }
+    for arg in args:
+        if arg in write_flags or any(arg.startswith(flag + "=") for flag in write_flags):
+            return False, f"write-producing verification flag is not allowed: {arg}"
+
+    if exe in {"python", "python.exe", "py"}:
+        if len(args) >= 2 and args[0] == "-m" and args[1] in {
+            "pytest", "compileall", "py_compile",
+        }:
+            return True, ""
+        return False, "python verification must use -m pytest|compileall|py_compile"
+
+    if exe in {"pytest", "pytest.exe", "ruff", "ruff.exe", "mypy", "mypy.exe"}:
+        return True, ""
+
+    if exe in {"npm", "npm.cmd", "npm.exe"}:
+        if args[:1] == ["test"]:
+            return True, ""
+        if len(args) >= 2 and args[0] == "run" and args[1] in {"test", "lint", "typecheck"}:
+            return True, ""
+        return False, "npm verification must be test or run test|lint|typecheck"
+
+    if exe in {"node", "node.exe"} and args[:1] == ["--test"]:
+        return True, ""
+
+    return False, f"verification executable is not allowlisted: {exe}"
+
+
 def _verification_commands_from_spec(verify: list[str]) -> dict[str, str]:
-    """Convert TaskSpec verify list into named shell commands."""
+    """Convert TaskSpec verify list into named allowlisted local commands."""
     commands: dict[str, str] = {}
     for index, command in enumerate(verify or [], start=1):
-        if isinstance(command, str) and command.strip():
-            commands[f"verify_{index}"] = command.strip()
+        if not isinstance(command, str) or not command.strip():
+            console.print(f"[red]TaskSpec verify[{index}] must be a non-empty string.[/red]")
+            raise typer.Exit(1)
+        normalized = command.strip()
+        allowed, reason = _is_allowed_task_spec_verification_command(normalized)
+        if not allowed:
+            console.print(
+                f"[red]TaskSpec verify[{index}] rejected: {reason}. "
+                "Use structured local verification only.[/red]"
+            )
+            raise typer.Exit(1)
+        commands[f"verify_{index}"] = normalized
     return commands
 
 @dataclass
@@ -1509,6 +1571,42 @@ def goal_report_cmd(goal_id: str = typer.Argument(..., help="Goal ID")):
     console.print(f"[green]Evidence: {result['evidence_path']}[/green]")
     console.print(f"[dim]Batches: {result.get('batches', 0)}[/dim]")
 
+
+def _structured_recovered_review_verdict(
+    reviewer_result: dict[str, Any],
+) -> tuple[str, str, dict[str, Any]]:
+    """Derive recovered-review status from structured reviewer evidence."""
+    exit_code = reviewer_result.get("exit_code")
+    stdout = str(reviewer_result.get("stdout", "") or "").strip()
+    stderr = str(reviewer_result.get("stderr", "") or "").strip()
+    if exit_code != 0:
+        return "failed", f"reviewer backend exit_code={exit_code}; {stderr[:200]}", {}
+
+    try:
+        data = json.loads(stdout)
+    except json.JSONDecodeError:
+        return "blocked", "structured reviewer JSON verdict missing", {}
+    if not isinstance(data, dict):
+        return "blocked", "structured reviewer verdict must be a JSON object", {}
+
+    verdict = str(data.get("verdict", "")).strip().lower()
+    allowed_verdicts = {"passed", "failed", "blocked", "human_required"}
+    if verdict not in allowed_verdicts:
+        return "blocked", "structured reviewer verdict invalid or missing", data
+
+    gate = data.get("independent_gate_evidence")
+    if verdict == "passed":
+        if not isinstance(gate, dict):
+            return "blocked", "passed verdict requires independent_gate_evidence", data
+        if gate.get("diff_scope_ok") is not True:
+            return "blocked", "passed verdict requires diff_scope_ok=true", data
+        if gate.get("reviewed_diff") is not True:
+            return "blocked", "passed verdict requires reviewed_diff=true", data
+
+    reason = str(data.get("reason", "") or verdict)
+    return verdict, reason[:500], data
+
+
 @goal_app.command("review-recovered")
 def goal_review_recovered(
     goal_id: str = typer.Argument(..., help="Goal ID"),
@@ -1596,22 +1694,24 @@ Output: verdict (passed/failed/blocked) and reason.
                 cwd=str(project) if not str(project).startswith("test") else os.environ.get("AIHUB_TEST_REPO", "D:/devFrame/ai-workflow-hub-test-repo"),
                 timeout=300,
             )
-            verdict = "passed" if result.get("exit_code") == 0 else "failed"
-            review_text = result.get("stdout", "")[:500]
+            verdict, review_reason, structured_review = _structured_recovered_review_verdict(result)
+            review_text = review_reason[:500]
 
             # Write back
             from .goal_store import update_batch_status
             import json as _j
             update_batch_status(goal_id, b["batch_id"],
-                               "passed" if verdict == "passed" else "failed",
+                               verdict,
                                run_id=rid,
                                review_result=f"RECOVERED_EVIDENCE_REVIEW_{verdict.upper()}; {review_text[:200]}",
                                evidence_recovered=True,
                                evidence_recovery_source="review-recovered")
             if sf.exists():
                 s = _j.loads(sf.read_text(encoding="utf-8"))
-                s["review_required"] = False
+                s["review_required"] = verdict != "passed"
                 s["review_result"] = review_text[:500]
+                s["reviewer_structured_verdict"] = verdict
+                s["reviewer_gate_evidence"] = structured_review.get("independent_gate_evidence", {})
                 sf.write_text(_j.dumps(s, indent=2, ensure_ascii=False), encoding="utf-8")
 
             from .goal_report import generate_goal_report
