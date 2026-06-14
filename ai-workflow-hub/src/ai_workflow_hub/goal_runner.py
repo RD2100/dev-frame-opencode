@@ -108,7 +108,7 @@ def run_goal(
             results.append({"batch": bid, "status": "human_required", "reason": "destructive"})
             continue
 
-        # High risk 鈫?human gate
+        # High risk -> human gate
         if b.get("risk_level") == "high":
             update_batch_status(goal_id, bid, "human_required",
                                 review_result="high risk batch requires human gate")
@@ -227,7 +227,7 @@ def run_goal(
             else:
                 update_goal_status(goal_id, "blocked")
 
-    # Generate goal report 鈥?always produce evidence, even on partial failure
+    # Generate goal report; always produce evidence, even on partial failure
     try:
         from .goal_report import generate_goal_report
         generate_goal_report(goal_id)
@@ -396,7 +396,7 @@ def sync_goal_runs(goal_id: str, project_id: str = "test-repo",
                 allowed = b.get("allowed_files", [])
                 out = [f for f in changed if f not in allowed]
                 diff_ok = len(out) == 0
-                # Status reconciliation: stale running 鈫?blocked/review_required
+                # Status reconciliation: stale running -> blocked/review_required
                 # Trigger on evidence availability, not on ev.recovered (may be False after prior recovery)
                 curr_status = b.get("status", "?")
                 is_stale_running = curr_status == "running"
