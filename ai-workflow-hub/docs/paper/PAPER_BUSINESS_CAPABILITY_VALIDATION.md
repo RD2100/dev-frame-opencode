@@ -1,0 +1,114 @@
+# Paper Business Capability Validation
+
+Status: synthetic/offline validation candidate.
+
+This document indexes local evidence for the paper workflow business capability.
+It does not claim live WriteLab, real paper text, ChatGPT/CDP, OpenCode, daemon
+worker, or cloud execution readiness. Those paths still require fresh
+RuntimeAuthorization and separate live-flow approval.
+
+## Scope
+
+Validated with synthetic/offline/mock inputs:
+
+- User-facing paper CLI command surface is present.
+- Synthetic lifecycle covers `go`, `resume`, `ledger`, `evidence`, `validate`,
+  `status`, and `list`.
+- Unit-level command coverage exists for `create` and `run`.
+- Closeout `report` includes a redacted reviewer pack boundary.
+- `audit` packages local evidence and fails closed on sensitive payloads.
+- `verify`, `checkpoint`, and `verify-chain` have local verifier tests.
+- WriteLab adapter/client coverage uses fixtures or mock transports, not live
+  external services.
+
+Out of scope for this phase:
+
+- Real manuscript/full-text processing.
+- Live WriteLab calls.
+- Live OpenCode, ChatGPT/CDP, daemon worker, or cloud runs.
+- Final acceptance of a real paper result.
+
+## Evidence Matrix
+
+| Capability | Local evidence |
+| --- | --- |
+| `paper create` | `tests/test_paper_cli.py::TestPaperCreate` |
+| `paper run` | `tests/test_paper_cli.py::TestPaperRun` |
+| `paper go` | `tests/test_paper_a19_safe_e2e.py::TestA19LifecycleChain::test_go_creates_run_human_required` |
+| `paper resume` | `tests/test_paper_a19_safe_e2e.py::TestA19LifecycleChain::test_resume_approved` |
+| `paper status` | `tests/test_paper_a19_safe_e2e.py` lifecycle status checks |
+| `paper list` | `tests/test_paper_a19_safe_e2e.py` lifecycle list checks |
+| `paper ledger` | `tests/test_paper_a19_safe_e2e.py::test_ledger_after_resume` |
+| `paper evidence` | `tests/test_paper_a19_safe_e2e.py` evidence manifest checks |
+| `paper validate` | `tests/test_paper_a19_safe_e2e.py` validation checks |
+| `paper report` | `tests/test_paper_a23_closeout_report.py` and `tests/test_paper_a23b_closeout_hardening.py` |
+| `paper audit` | `tests/test_paper_a25_audit_package.py` and `tests/test_paper_a26_audit_hardening.py` |
+| `paper verify` | `tests/test_paper_a28_verify_command.py` |
+| `paper checkpoint` | `tests/test_paper_a34_external_checkpoint.py` and `tests/test_paper_a35_checkpoint_strict_verify.py` |
+| `paper verify-chain` | `tests/test_paper_a32_anchor_chain_verify.py` and related strict policy tests |
+| Paper graph offline mode | `tests/test_paper_graph.py` |
+| WriteLab adapter offline fixtures | `tests/test_writelab_adapter.py` |
+| WriteLab client mock transport and authorization | `tests/test_writelab_client.py` |
+
+## Business Acceptance Boundaries
+
+Local validation can support a parent-repo status of
+`BUSINESS_CAPABILITY_VALIDATION_CANDIDATE` when all listed checks pass.
+
+It must not be reported as final live readiness unless all of the following are
+separately satisfied:
+
+- Fresh RuntimeAuthorization exists for real paper sensitive input.
+- Live WriteLab dispatch is explicitly approved.
+- Reviewer-side evidence confirms no raw `paragraph_text`, `writelab_token`,
+  `matched_text`, `text_span`, or WriteLab payload entered state/report/audit
+  ZIP outputs.
+- Final acceptance comes from structured `acceptance.status == "accepted"` and
+  not from workflow status, test summary, ZIP validation, or reviewer pack text.
+
+`human_required`, `blocked`, `failed`, `completed`, and
+`accepted_with_limitation` are not final acceptance.
+
+Reviewer packs are non-authoritative evidence containers:
+
+- `summary_is_non_authoritative = true`
+- `reviewer_pack_is_final_verdict = false`
+- `workflow_report_is_final_verdict = false`
+- `cannot_claim_final_success = true`
+
+## Suggested Verification Commands
+
+Run from repository root with the current checkout on `PYTHONPATH`:
+
+```powershell
+$env:PYTHONPATH='D:\devframe-system\dev-frame-opencode\ai-workflow-hub\src'
+python -m pytest `
+  ai-workflow-hub/tests/test_paper_business_capability_validation.py `
+  ai-workflow-hub/tests/test_paper_a19_safe_e2e.py `
+  ai-workflow-hub/tests/test_paper_a20_real_e2e.py `
+  ai-workflow-hub/tests/test_paper_cli.py `
+  ai-workflow-hub/tests/test_paper_cli_a18.py `
+  ai-workflow-hub/tests/test_paper_cli_a18b.py `
+  ai-workflow-hub/tests/test_paper_a23_closeout_report.py `
+  ai-workflow-hub/tests/test_paper_a23b_closeout_hardening.py `
+  ai-workflow-hub/tests/test_paper_a25_audit_package.py `
+  ai-workflow-hub/tests/test_paper_a26_audit_hardening.py `
+  ai-workflow-hub/tests/test_paper_a28_verify_command.py `
+  ai-workflow-hub/tests/test_paper_a32_anchor_chain_verify.py `
+  ai-workflow-hub/tests/test_paper_a34_external_checkpoint.py `
+  ai-workflow-hub/tests/test_paper_a35_checkpoint_strict_verify.py `
+  ai-workflow-hub/tests/test_paper_graph.py `
+  ai-workflow-hub/tests/test_writelab_adapter.py `
+  ai-workflow-hub/tests/test_writelab_client.py `
+  -q
+```
+
+## Remaining Gaps
+
+- No real paper/full-text validation in this phase.
+- No live WriteLab connectivity validation in this phase.
+- No daemon worker or OpenCode live execution in this phase.
+- Business capability evidence is distributed across focused tests; this
+  document and `test_paper_business_capability_validation.py` act as the local
+  reviewer index.
+
