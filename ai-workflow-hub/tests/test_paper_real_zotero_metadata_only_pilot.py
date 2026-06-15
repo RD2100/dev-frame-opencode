@@ -175,6 +175,20 @@ def test_pass_report_schema_requires_structured_manifest_records(tmp_path):
     with pytest.raises(jsonschema.ValidationError):
         jsonschema.validate(instance=missing_commands, schema=schema)
 
+    raw_manifest_extra = json.loads(json.dumps(report))
+    raw_manifest_extra["evidence_manifest"]["paragraph_text"] = (
+        "Raw paragraph text must not be accepted as extra manifest evidence"
+    )
+    with pytest.raises(jsonschema.ValidationError):
+        jsonschema.validate(instance=raw_manifest_extra, schema=schema)
+
+    raw_source_extra = json.loads(json.dumps(report))
+    raw_source_extra["evidence_manifest"]["source_records"][0]["zotero_attachment_path"] = (
+        "storage/ABCD1234/private.pdf"
+    )
+    with pytest.raises(jsonschema.ValidationError):
+        jsonschema.validate(instance=raw_source_extra, schema=schema)
+
 
 def test_export_file_with_utf8_bom_is_supported(tmp_path):
     decision_path = tmp_path / "decision.json"

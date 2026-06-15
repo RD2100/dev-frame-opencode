@@ -144,7 +144,7 @@
     },
     "evidence_manifest": {
       "type": "object",
-      "additionalProperties": true,
+      "additionalProperties": false,
       "required": [
         "manifest_id",
         "task_id",
@@ -187,7 +187,7 @@
           "minItems": 1,
           "items": {
             "type": "object",
-            "additionalProperties": true,
+            "additionalProperties": false,
             "required": [
               "source_id",
               "source_type",

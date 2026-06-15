@@ -110,6 +110,9 @@ The manifest record shape is also schema-gated: source records must remain
 `zotero_metadata` / `metadata_only` fingerprint records, retrieval records only
 carry redacted sample booleans and fingerprints, and redaction records must stay
 `blocked` / `pass`.
+The EvidenceManifest and its source records are closed shapes; extra fields such
+as `paragraph_text` or `zotero_attachment_path` are invalid even if the required
+metadata-only fields are present.
 
 Allowed metadata fields include:
 
