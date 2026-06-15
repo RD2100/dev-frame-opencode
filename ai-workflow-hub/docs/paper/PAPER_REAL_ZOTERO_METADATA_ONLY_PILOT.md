@@ -115,6 +115,10 @@ as `paragraph_text` or `zotero_attachment_path` are invalid even if the required
 metadata-only fields are present.
 The top-level report shape is closed as well; raw content fields are invalid at
 the report root and cannot be hidden outside the EvidenceManifest.
+`metadata_summary.redacted_samples` is also a closed metadata-only shape. Each
+sample may contain only `item_fingerprint`, `item_type`, `year`, `has_doi`, and
+`has_url`; raw fields such as `title`, `abstract`, or attachment paths are
+invalid in summary evidence.
 
 Allowed metadata fields include:
 

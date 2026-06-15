@@ -149,7 +149,21 @@
         "item_count": {"type": "integer", "minimum": 0},
         "allowed_fields": {"type": "array", "items": {"type": "string"}},
         "metadata_fingerprints": {"type": "array", "items": {"type": "string"}},
-        "redacted_samples": {"type": "array", "items": {"type": "object"}}
+        "redacted_samples": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["item_fingerprint", "item_type", "year", "has_doi", "has_url"],
+            "properties": {
+              "item_fingerprint": {"type": "string", "pattern": "^sha256:"},
+              "item_type": {"type": "string"},
+              "year": {"type": ["string", "integer"]},
+              "has_doi": {"type": "boolean"},
+              "has_url": {"type": "boolean"}
+            }
+          }
+        }
       }
     },
     "evidence_manifest": {

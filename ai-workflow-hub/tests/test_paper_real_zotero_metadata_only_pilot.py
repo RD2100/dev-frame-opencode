@@ -143,6 +143,13 @@ def test_pass_report_schema_requires_manifest_boundary_fields(tmp_path):
     with pytest.raises(jsonschema.ValidationError):
         jsonschema.validate(instance=raw_top_level_extra, schema=schema)
 
+    raw_summary_sample = json.loads(json.dumps(report))
+    raw_summary_sample["metadata_summary"]["redacted_samples"][0]["title"] = (
+        "Raw metadata title must not be accepted in summary sample evidence"
+    )
+    with pytest.raises(jsonschema.ValidationError):
+        jsonschema.validate(instance=raw_summary_sample, schema=schema)
+
 
 def test_pass_report_schema_requires_structured_manifest_records(tmp_path):
     decision_path = tmp_path / "decision.json"
