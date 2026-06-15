@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Paper Real Zotero Metadata Only Pilot Report",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "profile",
+    "schema_version",
+    "task_id",
+    "project_id",
+    "workflow_type",
+    "generated_at",
+    "connection",
+    "privacy_boundary",
+    "final_acceptance_claimed",
+    "pilot_status",
+    "source_available",
+    "human_required"
+  ],
+  "properties": {
+    "profile": {
+      "type": "string",
+      "const": "paper_real_zotero_metadata_only_pilot_report"
+    },
+    "schema_version": {"type": "string", "const": "1.0"},
+    "task_id": {
+      "type": "string",
+      "const": "PAPER_REAL_ZOTERO_METADATA_ONLY_PILOT_A1"
+    },
+    "project_id": {"type": "string", "const": "dev-frame-opencode"},
+    "workflow_type": {"type": "string", "const": "paper"},
+    "generated_at": {"type": "string", "minLength": 1},
+    "pilot_status": {
+      "type": "string",
+      "enum": ["PASS_METADATA_ONLY", "ZOTERO_METADATA_CONNECTION_REQUIRED", "BLOCKED"]
+    },
+    "source_available": {"type": "boolean"},
+    "human_required": {"type": "boolean"},
+    "connection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "authorization_decision_path_present",
+        "source_mode",
+        "export_path_present",
+        "uses_api_key",
+        "uses_browser_cdp",
+        "uses_cloud"
+      ],
+      "properties": {
+        "authorization_decision_path_present": {"type": "boolean"},
+        "source_mode": {"type": "string"},
+        "export_path_present": {"type": "boolean"},
+        "uses_api_key": {"type": "boolean", "const": false},
+        "uses_browser_cdp": {"type": "boolean", "const": false},
+        "uses_cloud": {"type": "boolean", "const": false}
+      }
+    },
+    "privacy_boundary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "zotero_attachments_read",
+        "pdf_read",
+        "full_text_read",
+        "obsidian_read",
+        "private_rag_used",
+        "live_writelab_called",
+        "raw_sensitive_fields_absent"
+      ],
+      "properties": {
+        "zotero_attachments_read": {"type": "boolean", "const": false},
+        "pdf_read": {"type": "boolean", "const": false},
+        "full_text_read": {"type": "boolean", "const": false},
+        "obsidian_read": {"type": "boolean", "const": false},
+        "private_rag_used": {"type": "boolean", "const": false},
+        "live_writelab_called": {"type": "boolean", "const": false},
+        "raw_sensitive_fields_absent": {"type": "boolean", "const": true}
+      }
+    },
+    "final_acceptance_claimed": {"type": "boolean", "const": false},
+    "metadata_summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "item_count",
+        "allowed_fields",
+        "metadata_fingerprints",
+        "redacted_samples"
+      ],
+      "properties": {
+        "item_count": {"type": "integer", "minimum": 0},
+        "allowed_fields": {"type": "array", "items": {"type": "string"}},
+        "metadata_fingerprints": {"type": "array", "items": {"type": "string"}},
+        "redacted_samples": {"type": "array", "items": {"type": "object"}}
+      }
+    },
+    "evidence_manifest": {"type": "object"}
+  }
+}

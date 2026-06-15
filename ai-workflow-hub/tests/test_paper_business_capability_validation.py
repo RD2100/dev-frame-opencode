@@ -135,6 +135,7 @@ def test_business_validation_report_matches_machine_schema():
     assert progress["local_only_dry_run_after_agent_acceptance_ready"] is True
     assert progress["runtime_authorization_request_ready"] is True
     assert progress["human_runtime_authorization_decision_ready"] is True
+    assert progress["real_zotero_metadata_only_pilot_entrypoint_ready"] is True
     assert progress["real_private_source_access_blocked"] is True
     assert progress["live_writelab_blocked"] is True
     assert progress["final_acceptance_not_claimed"] is True
@@ -217,6 +218,12 @@ def test_business_validation_cli_emits_schema_valid_json():
     assert report["real_pilot_progress"]["runtime_authorization_request_ready"] is True
     assert (
         report["real_pilot_progress"]["human_runtime_authorization_decision_ready"]
+        is True
+    )
+    assert (
+        report["real_pilot_progress"][
+            "real_zotero_metadata_only_pilot_entrypoint_ready"
+        ]
         is True
     )
 

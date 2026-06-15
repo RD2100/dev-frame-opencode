@@ -2944,6 +2944,7 @@ _PAPER_REAL_PILOT_PROGRESS = {
     "local_only_dry_run_after_agent_acceptance_ready": True,
     "runtime_authorization_request_ready": True,
     "human_runtime_authorization_decision_ready": True,
+    "real_zotero_metadata_only_pilot_entrypoint_ready": True,
     "real_private_source_access_blocked": True,
     "live_writelab_blocked": True,
     "final_acceptance_not_claimed": True,
@@ -3134,6 +3135,53 @@ def paper_real_pilot_authorize_metadata(
             encoding="utf-8",
         )
     _emit_json(decision)
+
+@paper_app.command("real-zotero-metadata-pilot")
+def paper_real_zotero_metadata_pilot(
+    authorization_decision: Optional[Path] = typer.Option(
+        None,
+        "--authorization-decision",
+        help="Path to human RuntimeAuthorization decision JSON",
+    ),
+    source_mode: Optional[str] = typer.Option(
+        None,
+        "--source-mode",
+        help="Metadata source mode; only export_file is supported",
+    ),
+    export_path: Optional[Path] = typer.Option(
+        None,
+        "--export-path",
+        help="Path to user-provided Zotero metadata export file",
+    ),
+    output: Optional[Path] = typer.Option(
+        None, "--output", "-o", help="Optional path to write JSON report",
+    ),
+):
+    """Run the Zotero metadata-only pilot against an approved export file."""
+    init_env()
+    from ai_workflow_hub.context_layer.adapters.zotero_metadata_real_pilot import (
+        build_real_zotero_metadata_pilot_report,
+    )
+
+    decision_path = authorization_decision or (
+        Path(value) if (value := os.environ.get("PAPER_RUNTIME_AUTHORIZATION_DECISION_PATH")) else None
+    )
+    mode = source_mode or os.environ.get("ZOTERO_METADATA_SOURCE_MODE")
+    metadata_export = export_path or (
+        Path(value) if (value := os.environ.get("ZOTERO_METADATA_EXPORT_PATH")) else None
+    )
+    report = build_real_zotero_metadata_pilot_report(
+        authorization_decision_path=decision_path,
+        source_mode=mode,
+        export_path=metadata_export,
+    )
+    if output is not None:
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text(
+            json.dumps(report, indent=2, ensure_ascii=False),
+            encoding="utf-8",
+        )
+    _emit_json(report)
 
 @paper_app.command("create")
 def paper_create(

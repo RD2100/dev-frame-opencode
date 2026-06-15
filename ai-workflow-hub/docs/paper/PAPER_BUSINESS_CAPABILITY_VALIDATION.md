@@ -41,6 +41,7 @@ Real pilot progress fields included in the report:
 - `real_pilot_progress.local_only_dry_run_after_agent_acceptance_ready = true`
 - `real_pilot_progress.runtime_authorization_request_ready = true`
 - `real_pilot_progress.human_runtime_authorization_decision_ready = true`
+- `real_pilot_progress.real_zotero_metadata_only_pilot_entrypoint_ready = true`
 - `real_pilot_progress.real_private_source_access_blocked = true`
 - `real_pilot_progress.live_writelab_blocked = true`
 - `real_pilot_progress.final_acceptance_not_claimed = true`
@@ -99,6 +100,7 @@ Out of scope for this phase:
 | Real pilot preauthorization packet | `tests/test_paper_real_pilot_preauth_packet.py` |
 | RuntimeAuthorization request packet | `tests/test_paper_real_pilot_authorization_request.py` |
 | Human RuntimeAuthorization decision packet | `tests/test_paper_real_pilot_authorization_request.py` |
+| Real Zotero metadata-only pilot entrypoint | `tests/test_paper_real_zotero_metadata_only_pilot.py` |
 | Agent-acceptance paper real pilot rules dependency | `real_pilot_progress.agent_acceptance_paper_real_pilot_rules_ready = true` |
 
 ## Business Acceptance Boundaries
@@ -125,6 +127,8 @@ separately satisfied:
 - A RuntimeAuthorization decision packet may approve Zotero metadata-only access
   without executing the real pilot or authorizing attachments, PDFs, full text,
   Obsidian, private RAG, redacted excerpts, or live WriteLab.
+- The Zotero metadata-only pilot returns `ZOTERO_METADATA_CONNECTION_REQUIRED`
+  until a human-approved decision path and user-provided export file are present.
 
 `human_required`, `blocked`, `failed`, `completed`, and
 `accepted_with_limitation` are not final acceptance.
