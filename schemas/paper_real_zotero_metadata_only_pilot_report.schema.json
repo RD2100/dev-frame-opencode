@@ -48,7 +48,24 @@
     },
     "source_available": {"type": "boolean"},
     "human_required": {"type": "boolean"},
-    "authorization_result": {"type": "object"},
+    "authorization_result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["allowed", "status", "human_required", "authorization_id", "reasons"],
+      "properties": {
+        "allowed": {"type": "boolean"},
+        "status": {
+          "type": "string",
+          "enum": ["PASS", "HUMAN_REQUIRED"]
+        },
+        "human_required": {"type": "boolean"},
+        "authorization_id": {"type": "string"},
+        "reasons": {
+          "type": "array",
+          "items": {"type": "string", "minLength": 1}
+        }
+      }
+    },
     "reasons": {
       "type": "array",
       "items": {"type": "string", "minLength": 1}

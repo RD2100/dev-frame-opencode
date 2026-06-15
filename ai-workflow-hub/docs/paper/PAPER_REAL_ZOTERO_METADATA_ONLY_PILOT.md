@@ -119,6 +119,9 @@ the report root and cannot be hidden outside the EvidenceManifest.
 sample may contain only `item_fingerprint`, `item_type`, `year`, `has_doi`, and
 `has_url`; raw fields such as `title`, `abstract`, or attachment paths are
 invalid in summary evidence.
+`authorization_result` is a closed decision summary as well. Reports may include
+only `allowed`, `status`, `human_required`, `authorization_id`, and `reasons`;
+the raw RuntimeAuthorization packet must stay outside report evidence.
 
 Allowed metadata fields include:
 
