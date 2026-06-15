@@ -154,6 +154,9 @@
         "source_records",
         "retrieval_records",
         "redaction_records",
+        "commands_run",
+        "tests_run",
+        "artifacts_generated",
         "raw_sensitive_fields_absent",
         "contains_real_private_content",
         "contains_live_writelab_payload",
@@ -179,9 +182,87 @@
           ]
         },
         "scope_limits": {"$ref": "#/properties/scope_limits"},
-        "source_records": {"type": "array", "minItems": 1},
-        "retrieval_records": {"type": "array"},
-        "redaction_records": {"type": "array", "minItems": 1},
+        "source_records": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": true,
+            "required": [
+              "source_id",
+              "source_type",
+              "source_level",
+              "privacy_level",
+              "path_or_citation_key",
+              "retrieved_at",
+              "stale_status",
+              "hash_or_metadata_fingerprint"
+            ],
+            "properties": {
+              "source_id": {"type": "string", "pattern": "^sha256:"},
+              "source_type": {"type": "string", "const": "zotero_metadata"},
+              "source_level": {"type": "string", "const": "VERIFIED_SOURCE"},
+              "privacy_level": {"type": "string", "const": "metadata_only"},
+              "path_or_citation_key": {"type": "string", "pattern": "^sha256:"},
+              "retrieved_at": {"type": "string", "minLength": 1},
+              "stale_status": {"type": "string", "minLength": 1},
+              "hash_or_metadata_fingerprint": {"type": "string", "pattern": "^sha256:"}
+            }
+          }
+        },
+        "retrieval_records": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["item_fingerprint", "item_type", "year", "has_doi", "has_url"],
+            "properties": {
+              "item_fingerprint": {"type": "string", "pattern": "^sha256:"},
+              "item_type": {"type": "string"},
+              "year": {"type": ["string", "integer"]},
+              "has_doi": {"type": "boolean"},
+              "has_url": {"type": "boolean"}
+            }
+          }
+        },
+        "redaction_records": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["field", "action", "status"],
+            "properties": {
+              "field": {
+                "type": "string",
+                "enum": [
+                  "full_text",
+                  "paragraph_text",
+                  "pdf_text",
+                  "writelab_token",
+                  "zotero_attachment_path"
+                ]
+              },
+              "action": {"type": "string", "const": "blocked"},
+              "status": {"type": "string", "const": "pass"}
+            }
+          }
+        },
+        "commands_run": {
+          "type": "array",
+          "minItems": 1,
+          "items": {"type": "string", "minLength": 1}
+        },
+        "tests_run": {
+          "type": "array",
+          "minItems": 1,
+          "items": {"type": "string", "minLength": 1}
+        },
+        "artifacts_generated": {
+          "type": "array",
+          "minItems": 1,
+          "items": {"type": "string", "minLength": 1}
+        },
         "raw_sensitive_fields_absent": {"type": "boolean", "const": true},
         "contains_real_private_content": {"type": "boolean", "const": false},
         "contains_live_writelab_payload": {"type": "boolean", "const": false},

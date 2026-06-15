@@ -106,6 +106,10 @@ manifest without relying only on top-level report fields.
 For `PASS_METADATA_ONLY` reports, these EvidenceManifest boundary fields are
 schema-gated: missing `metadata_format_detected`, missing `scope_limits`, or
 `final_acceptance_claimed=true` is invalid report output.
+The manifest record shape is also schema-gated: source records must remain
+`zotero_metadata` / `metadata_only` fingerprint records, retrieval records only
+carry redacted sample booleans and fingerprints, and redaction records must stay
+`blocked` / `pass`.
 
 Allowed metadata fields include:
 

@@ -137,6 +137,45 @@ def test_pass_report_schema_requires_manifest_boundary_fields(tmp_path):
         jsonschema.validate(instance=final_acceptance_claimed, schema=schema)
 
 
+def test_pass_report_schema_requires_structured_manifest_records(tmp_path):
+    decision_path = tmp_path / "decision.json"
+    export_path = tmp_path / "zotero-export.json"
+    write_decision(decision_path)
+    write_export(export_path)
+
+    report = build_real_zotero_metadata_pilot_report(
+        authorization_decision_path=decision_path,
+        source_mode="export_file",
+        export_path=export_path,
+        generated_at="2026-06-15T00:00:00+00:00",
+    )
+
+    schema = load_schema()
+    jsonschema.validate(instance=report, schema=schema)
+
+    attachment_source = json.loads(json.dumps(report))
+    attachment_source["evidence_manifest"]["source_records"][0]["source_type"] = "zotero_attachment"
+    with pytest.raises(jsonschema.ValidationError):
+        jsonschema.validate(instance=attachment_source, schema=schema)
+
+    raw_retrieval = json.loads(json.dumps(report))
+    raw_retrieval["evidence_manifest"]["retrieval_records"][0]["title"] = (
+        "Raw metadata title must not be in retrieval evidence"
+    )
+    with pytest.raises(jsonschema.ValidationError):
+        jsonschema.validate(instance=raw_retrieval, schema=schema)
+
+    weak_redaction = json.loads(json.dumps(report))
+    weak_redaction["evidence_manifest"]["redaction_records"][0]["status"] = "unchecked"
+    with pytest.raises(jsonschema.ValidationError):
+        jsonschema.validate(instance=weak_redaction, schema=schema)
+
+    missing_commands = json.loads(json.dumps(report))
+    del missing_commands["evidence_manifest"]["commands_run"]
+    with pytest.raises(jsonschema.ValidationError):
+        jsonschema.validate(instance=missing_commands, schema=schema)
+
+
 def test_export_file_with_utf8_bom_is_supported(tmp_path):
     decision_path = tmp_path / "decision.json"
     export_path = tmp_path / "zotero-export-bom.json"
