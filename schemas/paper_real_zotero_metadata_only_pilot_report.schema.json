@@ -60,6 +60,7 @@
             "bibtex",
             "csl_json",
             "rdf",
+            "ris",
             "unknown",
             "zotero_api_json",
             "zotero_metadata_json"

@@ -37,9 +37,9 @@ If any required input is missing, the report returns
 
 ## Supported Export Formats
 
-The pilot currently accepts JSON metadata exports and local BibTeX metadata
-exports. It detects the export shape and records it in
-`connection.metadata_format_detected`:
+The pilot currently accepts JSON metadata exports, local BibTeX metadata
+exports, and local RIS metadata exports. It detects the export shape and records
+it in `connection.metadata_format_detected`:
 
 - `zotero_api_json`: Zotero API-style JSON or an `items[].data` wrapper.
 - `better_bibtex_json`: Better BibTeX JSON containing `citationKey` or
@@ -48,6 +48,7 @@ exports. It detects the export shape and records it in
 - `zotero_metadata_json`: generic JSON metadata accepted by the local
   metadata-only normalizer.
 - `bibtex`: local BibTeX text export parsed by the metadata-only parser.
+- `ris`: local RIS text export parsed by the metadata-only parser.
 
 RDF/XML is detected but not parsed by this pilot. It returns
 `ZOTERO_METADATA_CONNECTION_REQUIRED` with `unsupported_metadata_format:rdf`
@@ -57,6 +58,11 @@ BibTeX support is intentionally narrow. The parser only extracts metadata
 fields needed for counts, fingerprints, and redacted samples. Malformed or empty
 BibTeX returns `ZOTERO_METADATA_CONNECTION_REQUIRED` with
 `malformed_or_empty_bibtex_export`.
+
+RIS support is also intentionally narrow. The parser requires `TY` and `ER`
+record boundaries and only extracts metadata fields needed for counts,
+fingerprints, and redacted samples. Malformed or empty RIS returns
+`ZOTERO_METADATA_CONNECTION_REQUIRED` with `malformed_or_empty_ris_export`.
 
 ## Allowed Output
 
@@ -104,6 +110,7 @@ The pilot fails closed if the export contains fields such as:
 - `paragraph_text`
 - `note`
 - `notes`
+- RIS `AB`, `N1`, `N2`, `NT`, `L1`, and `L4` fields
 - `private_notes_raw`
 - `matched_text`
 - `text_span`

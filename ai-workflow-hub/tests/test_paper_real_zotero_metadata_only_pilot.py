@@ -310,6 +310,99 @@ def test_malformed_bibtex_export_is_connection_required(tmp_path):
     assert report["reasons"] == ["malformed_or_empty_bibtex_export"]
 
 
+def test_ris_export_is_supported_without_raw_metadata_dump(tmp_path):
+    decision_path = tmp_path / "decision.json"
+    export_path = tmp_path / "zotero-export.ris"
+    write_decision(decision_path)
+    export_path.write_text(
+        """
+TY  - JOUR
+ID  - doe2026
+TI  - RIS Metadata Export
+AU  - Ada Lovelace
+AU  - Grace Hopper
+PY  - 2026
+JO  - Metadata Journal
+DO  - 10.0000/ris
+UR  - https://example.test/ris
+KW  - metadata-only
+KW  - pilot
+ER  -
+        """,
+        encoding="utf-8",
+    )
+
+    report = build_real_zotero_metadata_pilot_report(
+        authorization_decision_path=decision_path,
+        source_mode="export_file",
+        export_path=export_path,
+        generated_at="2026-06-15T00:00:00+00:00",
+    )
+
+    jsonschema.validate(instance=report, schema=load_schema())
+    assert report["pilot_status"] == "PASS_METADATA_ONLY"
+    assert report["connection"]["metadata_format_detected"] == "ris"
+    assert report["metadata_summary"]["item_count"] == 1
+    assert "RIS Metadata Export" not in json.dumps(report, ensure_ascii=False)
+
+
+def test_ris_export_with_forbidden_fields_is_blocked(tmp_path):
+    decision_path = tmp_path / "decision.json"
+    export_path = tmp_path / "unsafe-zotero-export.ris"
+    write_decision(decision_path)
+    export_path.write_text(
+        """
+TY  - JOUR
+ID  - unsafe2026
+TI  - Unsafe RIS Export
+AB  - Private abstract text
+N1  - Private note text
+L1  - C:/Users/RD/Zotero/storage/PRIVATE/file.pdf
+ER  -
+        """,
+        encoding="utf-8",
+    )
+
+    report = build_real_zotero_metadata_pilot_report(
+        authorization_decision_path=decision_path,
+        source_mode="export_file",
+        export_path=export_path,
+        generated_at="2026-06-15T00:00:00+00:00",
+    )
+
+    jsonschema.validate(instance=report, schema=load_schema())
+    assert report["pilot_status"] == "BLOCKED"
+    assert report["connection"]["metadata_format_detected"] == "ris"
+    assert {"abstract", "attachmentPath", "note"}.issubset(
+        set(report["forbidden_fields"])
+    )
+
+
+def test_malformed_ris_export_is_connection_required(tmp_path):
+    decision_path = tmp_path / "decision.json"
+    export_path = tmp_path / "malformed-zotero-export.ris"
+    write_decision(decision_path)
+    export_path.write_text(
+        """
+TY  - JOUR
+TI  - Missing End Record
+        """,
+        encoding="utf-8",
+    )
+
+    report = build_real_zotero_metadata_pilot_report(
+        authorization_decision_path=decision_path,
+        source_mode="export_file",
+        export_path=export_path,
+        generated_at="2026-06-15T00:00:00+00:00",
+    )
+
+    jsonschema.validate(instance=report, schema=load_schema())
+    assert report["pilot_status"] == "ZOTERO_METADATA_CONNECTION_REQUIRED"
+    assert report["connection"]["metadata_format_detected"] == "ris"
+    assert report["reasons"] == ["malformed_or_empty_ris_export"]
+
+
 def test_rdf_export_is_detected_but_not_parsed_without_parser_support(tmp_path):
     decision_path = tmp_path / "decision.json"
     export_path = tmp_path / "zotero-export.rdf"

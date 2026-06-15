@@ -26,6 +26,7 @@ SUPPORTED_METADATA_FORMATS = {
     "bibtex",
     "better_bibtex_json",
     "csl_json",
+    "ris",
     "zotero_api_json",
     "zotero_metadata_json",
 }
@@ -86,6 +87,15 @@ FORBIDDEN_EXPORT_FIELDS = {
     "zotero_attachment_path",
 }
 
+RIS_FORBIDDEN_TAGS = {
+    "AB": "abstract",
+    "L1": "attachmentPath",
+    "L4": "attachmentPath",
+    "N1": "note",
+    "N2": "abstract",
+    "NT": "note",
+}
+
 
 def _utc_now_text() -> str:
     return datetime.now(timezone.utc).isoformat()
@@ -141,6 +151,8 @@ def _detect_text_format(path: Path, text: str) -> str:
     stripped = text.lstrip("\ufeff\r\n\t ")
     if suffix == ".bib" or stripped.startswith("@"):
         return "bibtex"
+    if suffix == ".ris" or stripped.startswith("TY  -"):
+        return "ris"
     if suffix in {".rdf", ".xml"} or stripped.startswith("<?xml") or "<rdf:RDF" in stripped[:500]:
         return "rdf"
     return "unknown"
@@ -269,6 +281,61 @@ def _parse_bibtex_entries(text: str) -> list[dict[str, Any]]:
         if fields:
             entries.append(fields)
         index = end_index + 1
+    return entries
+
+
+def _parse_ris_entries(text: str) -> list[dict[str, Any]]:
+    entries: list[dict[str, Any]] = []
+    current: dict[str, Any] | None = None
+    saw_end = False
+    for raw_line in text.splitlines():
+        line = raw_line.rstrip()
+        if not line.strip():
+            continue
+        if len(line) < 5 or line[2:5] != "  -":
+            continue
+        tag = line[:2].upper()
+        value = line[5:].strip()
+        if tag == "TY":
+            current = {"item_type": value.lower()}
+            saw_end = False
+            continue
+        if current is None:
+            continue
+        if tag == "ER":
+            entries.append(current)
+            current = None
+            saw_end = True
+            continue
+        if tag in RIS_FORBIDDEN_TAGS:
+            current[RIS_FORBIDDEN_TAGS[tag]] = value
+            continue
+        if tag == "ID":
+            current["item_key"] = value
+            current["citation_key"] = value
+        elif tag in {"TI", "T1"}:
+            current["title"] = value
+        elif tag in {"AU", "A1"}:
+            current.setdefault("author", []).append(value)
+        elif tag in {"PY", "Y1", "DA"}:
+            current.setdefault("date", value)
+            year = value[:4]
+            if year.isdigit():
+                current["year"] = int(year)
+        elif tag in {"JO", "JF", "T2"}:
+            current["journal"] = value
+        elif tag == "PB":
+            current["publisher"] = value
+        elif tag == "DO":
+            current["doi"] = value
+        elif tag == "SN":
+            current["isbn"] = value
+        elif tag == "UR":
+            current["url"] = value
+        elif tag == "KW":
+            current.setdefault("keywords", []).append(value)
+    if current is not None or not saw_end:
+        return []
     return entries
 
 
@@ -428,7 +495,7 @@ def build_real_zotero_metadata_pilot_report(
         raw = json.loads(export_text)
     except json.JSONDecodeError:
         metadata_format = _detect_text_format(export, export_text)
-        if metadata_format != "bibtex":
+        if metadata_format not in {"bibtex", "ris"}:
             return {
                 **base,
                 "connection": {
@@ -437,7 +504,11 @@ def build_real_zotero_metadata_pilot_report(
                 },
                 **_connection_required(f"unsupported_metadata_format:{metadata_format}"),
             }
-        raw = _parse_bibtex_entries(export_text)
+        raw = (
+            _parse_bibtex_entries(export_text)
+            if metadata_format == "bibtex"
+            else _parse_ris_entries(export_text)
+        )
         if not raw:
             return {
                 **base,
@@ -445,7 +516,7 @@ def build_real_zotero_metadata_pilot_report(
                     **base["connection"],
                     "metadata_format_detected": metadata_format,
                 },
-                **_connection_required("malformed_or_empty_bibtex_export"),
+                **_connection_required(f"malformed_or_empty_{metadata_format}_export"),
             }
     else:
         metadata_format = _detect_json_format(raw)
