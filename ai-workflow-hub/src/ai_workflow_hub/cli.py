@@ -2901,6 +2901,17 @@ _PAPER_BUSINESS_EVIDENCE_MATRIX = [
     },
 ]
 
+_PAPER_BUSINESS_SD07_GATE = {
+    "gate_id": "SD-07",
+    "task_spec_id": "TS-OPENCODE-PAPER-SD07-REPORT-UX",
+    "gate_status": "visible_candidate_gate",
+    "candidate_evidence_only": True,
+    "real_paper_content_status": "blocked_until_fresh_runtime_authorization",
+    "live_writelab_status": "blocked_until_dedicated_pilot_taskspec",
+    "fresh_runtime_authorization_required": True,
+    "dedicated_pilot_taskspec_required_for_live_writelab": True,
+}
+
 def _build_paper_business_validation_report(
     generated_at: str | None = None,
 ) -> dict[str, Any]:
@@ -2912,6 +2923,7 @@ def _build_paper_business_validation_report(
         "validation_mode": "synthetic_offline",
         "candidate_status": "BUSINESS_CAPABILITY_VALIDATION_CANDIDATE",
         "generated_at": generated,
+        "sd07_governance_gate": dict(_PAPER_BUSINESS_SD07_GATE),
         "command_chain": list(_PAPER_BUSINESS_COMMAND_CHAIN),
         "evidence_matrix": list(_PAPER_BUSINESS_EVIDENCE_MATRIX),
         "privacy_boundary": {

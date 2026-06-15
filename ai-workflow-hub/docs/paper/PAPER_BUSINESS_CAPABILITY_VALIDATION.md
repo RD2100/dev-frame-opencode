@@ -13,6 +13,7 @@ Machine-readable artifact:
 - Schema: `schemas/paper_business_validation_report.schema.json`
 - Profile: `paper_business_validation_report`
 - Status: `BUSINESS_CAPABILITY_VALIDATION_CANDIDATE`
+- Governance gate: `sd07_governance_gate.gate_id = "SD-07"`
 
 The JSON report is candidate evidence only. It is intentionally constrained to
 `validation_mode = synthetic_offline` and
@@ -76,6 +77,8 @@ separately satisfied:
   ZIP outputs.
 - Final acceptance comes from structured `acceptance.status == "accepted"` and
   not from workflow status, test summary, ZIP validation, or reviewer pack text.
+- SD-07 live readiness requires a dedicated pilot TaskSpec before live WriteLab
+  or real paper-content dispatch.
 
 `human_required`, `blocked`, `failed`, `completed`, and
 `accepted_with_limitation` are not final acceptance.
@@ -96,6 +99,14 @@ The machine-readable validation report repeats these boundaries:
 - `audit_zip_validation_is_final_acceptance = false`
 - `test_summary_is_final_acceptance = false`
 - `final_acceptance_requires = "acceptance.status == accepted"`
+
+SD-07 is exposed in the JSON report as:
+
+- `sd07_governance_gate.gate_id = "SD-07"`
+- `sd07_governance_gate.gate_status = "visible_candidate_gate"`
+- `sd07_governance_gate.candidate_evidence_only = true`
+- `sd07_governance_gate.real_paper_content_status = "blocked_until_fresh_runtime_authorization"`
+- `sd07_governance_gate.live_writelab_status = "blocked_until_dedicated_pilot_taskspec"`
 
 ## Suggested Verification Commands
 

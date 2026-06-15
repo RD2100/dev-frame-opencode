@@ -114,6 +114,18 @@ def test_business_validation_report_matches_machine_schema():
     assert report["validation_mode"] == "synthetic_offline"
     assert report["candidate_status"] == "BUSINESS_CAPABILITY_VALIDATION_CANDIDATE"
     assert report["runtime_authorization_required_for_real_content"] is True
+    gate = report["sd07_governance_gate"]
+    assert gate["gate_id"] == "SD-07"
+    assert gate["task_spec_id"] == "TS-OPENCODE-PAPER-SD07-REPORT-UX"
+    assert gate["gate_status"] == "visible_candidate_gate"
+    assert gate["candidate_evidence_only"] is True
+    assert (
+        gate["real_paper_content_status"]
+        == "blocked_until_fresh_runtime_authorization"
+    )
+    assert gate["live_writelab_status"] == "blocked_until_dedicated_pilot_taskspec"
+    assert gate["fresh_runtime_authorization_required"] is True
+    assert gate["dedicated_pilot_taskspec_required_for_live_writelab"] is True
     assert report["command_chain"] == [
         "paper create",
         "paper run",
@@ -170,6 +182,8 @@ def test_business_validation_cli_emits_schema_valid_json():
     assert report["known_gaps"]
     assert any("No real paper" in gap for gap in report["known_gaps"])
     assert any("No live WriteLab" in gap for gap in report["known_gaps"])
+    assert report["sd07_governance_gate"]["gate_id"] == "SD-07"
+    assert report["sd07_governance_gate"]["candidate_evidence_only"] is True
 
 
 def test_business_validation_cli_can_write_artifact(tmp_path):

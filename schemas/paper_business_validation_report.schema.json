@@ -9,6 +9,7 @@
     "validation_mode",
     "candidate_status",
     "generated_at",
+    "sd07_governance_gate",
     "command_chain",
     "evidence_matrix",
     "privacy_boundary",
@@ -36,6 +37,54 @@
     "generated_at": {
       "type": "string",
       "minLength": 1
+    },
+    "sd07_governance_gate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "gate_id",
+        "task_spec_id",
+        "gate_status",
+        "candidate_evidence_only",
+        "real_paper_content_status",
+        "live_writelab_status",
+        "fresh_runtime_authorization_required",
+        "dedicated_pilot_taskspec_required_for_live_writelab"
+      ],
+      "properties": {
+        "gate_id": {
+          "type": "string",
+          "const": "SD-07"
+        },
+        "task_spec_id": {
+          "type": "string",
+          "const": "TS-OPENCODE-PAPER-SD07-REPORT-UX"
+        },
+        "gate_status": {
+          "type": "string",
+          "const": "visible_candidate_gate"
+        },
+        "candidate_evidence_only": {
+          "type": "boolean",
+          "const": true
+        },
+        "real_paper_content_status": {
+          "type": "string",
+          "const": "blocked_until_fresh_runtime_authorization"
+        },
+        "live_writelab_status": {
+          "type": "string",
+          "const": "blocked_until_dedicated_pilot_taskspec"
+        },
+        "fresh_runtime_authorization_required": {
+          "type": "boolean",
+          "const": true
+        },
+        "dedicated_pilot_taskspec_required_for_live_writelab": {
+          "type": "boolean",
+          "const": true
+        }
+      }
     },
     "command_chain": {
       "type": "array",
