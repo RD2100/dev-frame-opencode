@@ -101,6 +101,7 @@
       "minItems": 5,
       "items": {
         "type": "object",
+        "additionalProperties": false,
         "required": [
           "stage",
           "name",
@@ -112,7 +113,31 @@
           "reviewer_verdict_required",
           "agent_acceptance_rule_required",
           "blocking_conditions"
-        ]
+        ],
+        "properties": {
+          "stage": {
+            "type": "string",
+            "enum": ["P1", "P2", "P3", "P4", "P5"]
+          },
+          "name": {
+            "type": "string",
+            "enum": [
+              "zotero_metadata_only_pilot",
+              "obsidian_allowlisted_note_pilot",
+              "rag_retrieval_evidence_pilot",
+              "redacted_paper_excerpt_pilot",
+              "live_writelab_pilot"
+            ]
+          },
+          "allowed_sources": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+          "allowed_operations": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+          "sensitive_fields": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+          "redaction_required": {"type": "boolean", "const": true},
+          "evidence_manifest_required": {"type": "boolean", "const": true},
+          "reviewer_verdict_required": {"type": "boolean", "const": true},
+          "agent_acceptance_rule_required": {"type": "boolean", "const": true},
+          "blocking_conditions": {"type": "array", "minItems": 1, "items": {"type": "string"}}
+        }
       }
     },
     "agent_acceptance_rule_handoff": {

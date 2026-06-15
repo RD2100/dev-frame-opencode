@@ -114,6 +114,11 @@ Recommended future sequence:
 | P4 | Redacted paper excerpt pilot | Redaction record required; no raw paragraph persistence. |
 | P5 | Live WriteLab pilot | Dedicated authorization and token redaction required. |
 
+Each `pilot_scenario_matrix` item is a closed boundary description. Scenario
+items must keep redaction, EvidenceManifest, reviewer verdict, and
+agent-acceptance rule requirements enabled, and cannot carry live-resource
+grant fields.
+
 ## Reviewer Verdict Format
 
 Allowed future verdicts:

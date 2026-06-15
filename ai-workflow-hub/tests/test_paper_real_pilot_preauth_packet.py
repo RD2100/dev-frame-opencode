@@ -46,6 +46,7 @@ def test_preauth_packet_contains_required_pilot_scenarios():
     packet = build_preauth_packet()
     scenario_names = {scenario["name"] for scenario in packet["pilot_scenario_matrix"]}
 
+    jsonschema.validate(instance=packet, schema=load_schema())
     assert scenario_names == {
         "zotero_metadata_only_pilot",
         "obsidian_allowlisted_note_pilot",
@@ -59,6 +60,16 @@ def test_preauth_packet_contains_required_pilot_scenarios():
         assert scenario["reviewer_verdict_required"] is True
         assert scenario["agent_acceptance_rule_required"] is True
         assert scenario["blocking_conditions"]
+
+    live_grant = json.loads(json.dumps(packet))
+    live_grant["pilot_scenario_matrix"][0]["live_resource_access_permitted"] = True
+    with pytest.raises(jsonschema.ValidationError):
+        jsonschema.validate(instance=live_grant, schema=load_schema())
+
+    missing_redaction = json.loads(json.dumps(packet))
+    missing_redaction["pilot_scenario_matrix"][0]["redaction_required"] = False
+    with pytest.raises(jsonschema.ValidationError):
+        jsonschema.validate(instance=missing_redaction, schema=load_schema())
 
 
 def test_preauth_packet_has_agent_acceptance_rule_handoff():
