@@ -1,0 +1,122 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PaperRealPilotEvidenceManifest",
+  "description": "EvidenceManifest required for paper real-pilot review. It records bounded source, retrieval, redaction, command, test, and artifact evidence. It is not a final verdict.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "manifest_id",
+    "task_id",
+    "source_records",
+    "retrieval_records",
+    "redaction_records",
+    "runtime_authorization_ref",
+    "commands_run",
+    "tests_run",
+    "artifacts_generated",
+    "raw_sensitive_fields_absent",
+    "contains_real_private_content",
+    "contains_live_writelab_payload",
+    "reviewer_required"
+  ],
+  "properties": {
+    "manifest_id": {"type": "string", "minLength": 1},
+    "task_id": {"type": "string", "minLength": 1},
+    "runtime_authorization_ref": {"type": "string", "minLength": 1},
+    "source_records": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "source_id",
+          "source_type",
+          "source_level",
+          "privacy_level",
+          "path_or_citation_key",
+          "retrieved_at",
+          "stale_status",
+          "hash_or_metadata_fingerprint"
+        ],
+        "properties": {
+          "source_id": {"type": "string", "minLength": 1},
+          "source_type": {
+            "type": "string",
+            "enum": [
+              "zotero_metadata",
+              "obsidian_note",
+              "rag_record",
+              "pdf_metadata",
+              "redacted_paper_excerpt",
+              "writelab_result"
+            ]
+          },
+          "source_level": {
+            "type": "string",
+            "enum": [
+              "VERIFIED_SOURCE",
+              "USER_NOTE_LEAD",
+              "NEEDS_VERIFICATION",
+              "GENERAL_MODEL_SUGGESTION",
+              "SOURCE_NOT_AVAILABLE"
+            ]
+          },
+          "privacy_level": {
+            "type": "string",
+            "enum": [
+              "synthetic",
+              "metadata_only",
+              "private_allowlisted",
+              "private_blocked",
+              "redacted_excerpt"
+            ]
+          },
+          "path_or_citation_key": {"type": "string", "minLength": 1},
+          "retrieved_at": {"type": "string", "format": "date-time"},
+          "stale_status": {"type": "string", "enum": ["fresh", "stale", "deleted", "unknown"]},
+          "hash_or_metadata_fingerprint": {"type": "string", "minLength": 1}
+        }
+      }
+    },
+    "retrieval_records": {
+      "type": "array",
+      "items": {"type": "object"}
+    },
+    "redaction_records": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["field", "action", "status"],
+        "properties": {
+          "field": {
+            "type": "string",
+            "enum": [
+              "paragraph_text",
+              "full_text",
+              "private_note_raw",
+              "pdf_text",
+              "matched_text",
+              "text_span",
+              "writelab_token",
+              "Authorization header",
+              "zotero_attachment_path",
+              "obsidian_absolute_path",
+              "user_identifier"
+            ]
+          },
+          "action": {"type": "string", "enum": ["blocked", "redacted", "metadata_only"]},
+          "status": {"type": "string", "enum": ["pass", "blocked", "human_required"]}
+        }
+      }
+    },
+    "commands_run": {"type": "array", "items": {"type": "string"}},
+    "tests_run": {"type": "array", "items": {"type": "string"}},
+    "artifacts_generated": {"type": "array", "items": {"type": "string"}},
+    "raw_sensitive_fields_absent": {"type": "boolean", "const": true},
+    "contains_real_private_content": {"type": "boolean", "const": false},
+    "contains_live_writelab_payload": {"type": "boolean", "const": false},
+    "reviewer_required": {"type": "boolean", "const": true},
+    "notes": {"type": "string"}
+  }
+}

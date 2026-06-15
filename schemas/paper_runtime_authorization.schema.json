@@ -1,0 +1,107 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PaperRuntimeAuthorization",
+  "description": "RuntimeAuthorization required before real paper pilot access. This schema does not grant final acceptance and does not authorize live resources by itself.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "authorization_id",
+    "task_id",
+    "authorized_by",
+    "created_at",
+    "expires_at",
+    "allowed_sources",
+    "allowed_repo_paths",
+    "allowed_operations",
+    "sensitive_fields",
+    "redaction_policy_ref",
+    "human_gate_ref",
+    "evidence_manifest_ref",
+    "external_runtime_allowed",
+    "live_writelab_allowed",
+    "real_zotero_allowed",
+    "real_obsidian_allowed",
+    "real_pdf_allowed",
+    "real_paper_excerpt_allowed",
+    "preflight_status",
+    "revocation_status"
+  ],
+  "properties": {
+    "authorization_id": {"type": "string", "minLength": 1},
+    "task_id": {"type": "string", "minLength": 1},
+    "project_id": {"type": "string"},
+    "workflow_type": {"type": "string", "const": "paper"},
+    "authorized_by": {"type": "string", "minLength": 1},
+    "created_at": {"type": "string", "format": "date-time"},
+    "expires_at": {"type": "string", "format": "date-time"},
+    "allowed_sources": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "enum": [
+          "zotero_metadata",
+          "obsidian_allowlisted_note",
+          "rag_private_source",
+          "pdf_metadata",
+          "paper_redacted_excerpt",
+          "writelab_live"
+        ]
+      }
+    },
+    "allowed_repo_paths": {
+      "type": "array",
+      "minItems": 1,
+      "items": {"type": "string", "minLength": 1}
+    },
+    "allowed_operations": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "enum": [
+          "real_zotero_metadata",
+          "real_obsidian_allowlisted_note",
+          "private_rag_retrieval",
+          "real_pdf_metadata",
+          "redacted_paper_excerpt",
+          "live_writelab"
+        ]
+      }
+    },
+    "sensitive_fields": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "enum": [
+          "paragraph_text",
+          "full_text",
+          "private_note_raw",
+          "pdf_text",
+          "matched_text",
+          "text_span",
+          "writelab_token",
+          "Authorization header",
+          "zotero_attachment_path",
+          "obsidian_absolute_path",
+          "user_identifier"
+        ]
+      }
+    },
+    "redaction_policy_ref": {"type": "string", "minLength": 1},
+    "human_gate_ref": {"type": "string", "minLength": 1},
+    "evidence_manifest_ref": {"type": "string", "minLength": 1},
+    "external_runtime_allowed": {"type": "boolean", "default": false},
+    "live_writelab_allowed": {"type": "boolean", "default": false},
+    "real_zotero_allowed": {"type": "boolean", "default": false},
+    "real_obsidian_allowed": {"type": "boolean", "default": false},
+    "real_pdf_allowed": {"type": "boolean", "default": false},
+    "real_paper_excerpt_allowed": {"type": "boolean", "default": false},
+    "preflight_status": {"type": "string", "enum": ["pass", "blocked", "human_required"]},
+    "revocation_status": {"type": "string", "enum": ["active", "revoked"]},
+    "notes": {"type": "string"}
+  }
+}

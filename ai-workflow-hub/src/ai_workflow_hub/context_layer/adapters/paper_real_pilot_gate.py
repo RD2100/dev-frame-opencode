@@ -1,0 +1,365 @@
+"""Fail-closed contracts for paper real-pilot authorization.
+
+This module is intentionally local and side-effect free. It does not read
+Zotero, Obsidian, PDFs, WriteLab, network services, or private paper content.
+It only validates whether a future real-pilot request has the structured
+authorization, redaction policy, and evidence manifest needed before such
+access could be attempted.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from pathlib import PurePosixPath
+from typing import Any
+
+VERIFIED_SOURCE = "VERIFIED_SOURCE"
+USER_NOTE_LEAD = "USER_NOTE_LEAD"
+NEEDS_VERIFICATION = "NEEDS_VERIFICATION"
+GENERAL_MODEL_SUGGESTION = "GENERAL_MODEL_SUGGESTION"
+SOURCE_NOT_AVAILABLE = "SOURCE_NOT_AVAILABLE"
+
+SOURCE_LEVELS = {
+    VERIFIED_SOURCE,
+    USER_NOTE_LEAD,
+    NEEDS_VERIFICATION,
+    GENERAL_MODEL_SUGGESTION,
+    SOURCE_NOT_AVAILABLE,
+}
+
+SENSITIVE_FIELDS = {
+    "paragraph_text",
+    "full_text",
+    "private_note_raw",
+    "pdf_text",
+    "matched_text",
+    "text_span",
+    "writelab_token",
+    "Authorization header",
+    "zotero_attachment_path",
+    "obsidian_absolute_path",
+    "user_identifier",
+}
+
+REAL_PILOT_FLAGS = {
+    "external_runtime_allowed",
+    "live_writelab_allowed",
+    "real_zotero_allowed",
+    "real_obsidian_allowed",
+    "real_pdf_allowed",
+    "real_paper_excerpt_allowed",
+}
+
+REAL_PILOT_OPERATIONS = {
+    "real_zotero_metadata",
+    "real_obsidian_allowlisted_note",
+    "private_rag_retrieval",
+    "real_pdf_metadata",
+    "redacted_paper_excerpt",
+    "live_writelab",
+}
+
+BLOCKED = "BLOCKED"
+PASS = "PASS"
+HUMAN_REQUIRED = "HUMAN_REQUIRED"
+NEEDS_SOURCE_VERIFICATION = "NEEDS_VERIFICATION"
+
+
+def _utc_now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _parse_datetime(value: Any) -> datetime | None:
+    if not isinstance(value, str) or not value.strip():
+        return None
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if parsed.tzinfo is None:
+        return parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc)
+
+
+def _as_nonempty_str(value: Any) -> str:
+    return value if isinstance(value, str) and value.strip() else ""
+
+
+def _path_within_allowlist(path: str, allowed_paths: list[str]) -> bool:
+    if not path:
+        return True
+    normalized = str(PurePosixPath(path.replace("\\", "/")))
+    for allowed in allowed_paths:
+        allowed_norm = str(PurePosixPath(str(allowed).replace("\\", "/")))
+        if normalized == allowed_norm or normalized.startswith(f"{allowed_norm.rstrip('/')}/"):
+            return True
+    return False
+
+
+def _result(
+    *,
+    allowed: bool,
+    status: str,
+    reasons: list[str],
+    authorization_id: str = "",
+) -> dict[str, Any]:
+    return {
+        "allowed": allowed,
+        "status": status,
+        "human_required": status == HUMAN_REQUIRED or not allowed,
+        "authorization_id": authorization_id,
+        "reasons": reasons,
+    }
+
+
+def validate_runtime_authorization(
+    authorization: dict[str, Any] | None,
+    *,
+    task_id: str = "",
+    project_id: str = "",
+    workflow_type: str = "paper",
+    operation: str = "",
+    source: str = "",
+    repo_path: str = "",
+    now: datetime | None = None,
+) -> dict[str, Any]:
+    """Validate paper real-pilot RuntimeAuthorization.
+
+    Missing, expired, revoked, mismatched, or incomplete authorization fails
+    closed. The returned dict is a reviewer-friendly decision, not a runtime
+    side effect.
+    """
+    if not isinstance(authorization, dict):
+        return _result(allowed=False, status=HUMAN_REQUIRED, reasons=["missing_authorization"])
+
+    reasons: list[str] = []
+    auth_id = _as_nonempty_str(authorization.get("authorization_id"))
+    current_time = now or _utc_now()
+
+    for field in (
+        "authorization_id",
+        "task_id",
+        "authorized_by",
+        "created_at",
+        "expires_at",
+        "redaction_policy_ref",
+        "human_gate_ref",
+        "evidence_manifest_ref",
+    ):
+        if not _as_nonempty_str(authorization.get(field)):
+            reasons.append(f"missing_{field}")
+
+    if authorization.get("preflight_status") != "pass":
+        reasons.append("preflight_status_not_pass")
+    if authorization.get("revocation_status") != "active":
+        reasons.append("authorization_not_active")
+
+    expires_at = _parse_datetime(authorization.get("expires_at"))
+    if expires_at is None:
+        reasons.append("invalid_expires_at")
+    elif expires_at <= current_time:
+        reasons.append("authorization_expired")
+
+    if task_id and authorization.get("task_id") != task_id:
+        reasons.append("task_id_mismatch")
+    if project_id and authorization.get("project_id") not in (None, "", project_id):
+        reasons.append("project_id_mismatch")
+    if workflow_type and authorization.get("workflow_type", "paper") != workflow_type:
+        reasons.append("workflow_type_mismatch")
+
+    allowed_sources = authorization.get("allowed_sources")
+    if not isinstance(allowed_sources, list) or not allowed_sources:
+        reasons.append("missing_allowed_sources")
+    elif source and source not in allowed_sources:
+        reasons.append("source_not_allowed")
+
+    allowed_repo_paths = authorization.get("allowed_repo_paths")
+    if not isinstance(allowed_repo_paths, list) or not allowed_repo_paths:
+        reasons.append("missing_allowed_repo_paths")
+    elif not _path_within_allowlist(repo_path, allowed_repo_paths):
+        reasons.append("repo_path_not_allowed")
+
+    allowed_operations = authorization.get("allowed_operations")
+    if not isinstance(allowed_operations, list) or not allowed_operations:
+        reasons.append("missing_allowed_operations")
+    elif operation and operation not in allowed_operations:
+        reasons.append("operation_not_allowed")
+
+    sensitive_fields = authorization.get("sensitive_fields")
+    if not isinstance(sensitive_fields, list):
+        reasons.append("missing_sensitive_fields")
+    elif unknown := sorted(set(sensitive_fields) - SENSITIVE_FIELDS):
+        reasons.append(f"unknown_sensitive_fields:{','.join(unknown)}")
+
+    for flag in REAL_PILOT_FLAGS:
+        if flag not in authorization:
+            reasons.append(f"missing_{flag}")
+        elif not isinstance(authorization.get(flag), bool):
+            reasons.append(f"invalid_{flag}")
+
+    return _result(
+        allowed=not reasons,
+        status=PASS if not reasons else HUMAN_REQUIRED,
+        reasons=reasons,
+        authorization_id=auth_id,
+    )
+
+
+def validate_redaction_policy(policy: dict[str, Any] | None) -> dict[str, Any]:
+    """Validate that sensitive paper fields are blocked by default."""
+    if not isinstance(policy, dict):
+        return _result(allowed=False, status=HUMAN_REQUIRED, reasons=["missing_redaction_policy"])
+
+    reasons: list[str] = []
+    if not _as_nonempty_str(policy.get("policy_id")):
+        reasons.append("missing_policy_id")
+    if policy.get("sensitive_fields_blocked_by_default") is not True:
+        reasons.append("sensitive_fields_not_blocked_by_default")
+    if policy.get("redacted_excerpt_requires_runtime_authorization") is not True:
+        reasons.append("redacted_excerpt_not_authorization_gated")
+    if policy.get("private_full_text_status") != "human_required":
+        reasons.append("private_full_text_not_human_required")
+
+    fields = policy.get("sensitive_fields")
+    if not isinstance(fields, list):
+        reasons.append("missing_sensitive_fields")
+    elif missing := sorted(SENSITIVE_FIELDS - set(fields)):
+        reasons.append(f"missing_sensitive_fields:{','.join(missing)}")
+
+    return _result(allowed=not reasons, status=PASS if not reasons else HUMAN_REQUIRED, reasons=reasons)
+
+
+def validate_evidence_manifest(manifest: dict[str, Any] | None) -> dict[str, Any]:
+    """Validate a paper real-pilot EvidenceManifest safety envelope."""
+    if not isinstance(manifest, dict):
+        return _result(allowed=False, status=HUMAN_REQUIRED, reasons=["missing_evidence_manifest"])
+
+    reasons: list[str] = []
+    for field in (
+        "manifest_id",
+        "task_id",
+        "runtime_authorization_ref",
+    ):
+        if not _as_nonempty_str(manifest.get(field)):
+            reasons.append(f"missing_{field}")
+
+    for list_field in (
+        "source_records",
+        "retrieval_records",
+        "redaction_records",
+        "commands_run",
+        "tests_run",
+        "artifacts_generated",
+    ):
+        if not isinstance(manifest.get(list_field), list):
+            reasons.append(f"missing_{list_field}")
+
+    if manifest.get("raw_sensitive_fields_absent") is not True:
+        reasons.append("raw_sensitive_fields_present")
+    if manifest.get("contains_real_private_content") is True:
+        reasons.append("contains_real_private_content")
+    if manifest.get("contains_live_writelab_payload") is True:
+        reasons.append("contains_live_writelab_payload")
+    if manifest.get("reviewer_required") is not True:
+        reasons.append("reviewer_not_required")
+
+    for index, record in enumerate(manifest.get("source_records") or []):
+        if not isinstance(record, dict):
+            reasons.append(f"source_records[{index}]_invalid")
+            continue
+        source_level = record.get("source_level")
+        if source_level not in SOURCE_LEVELS:
+            reasons.append(f"source_records[{index}]_invalid_source_level")
+        if record.get("source_type") == "obsidian_note" and source_level == VERIFIED_SOURCE:
+            reasons.append(f"source_records[{index}]_obsidian_note_cannot_be_verified_source")
+
+    return _result(allowed=not reasons, status=PASS if not reasons else HUMAN_REQUIRED, reasons=reasons)
+
+
+def evaluate_real_pilot_request(request: dict[str, Any]) -> dict[str, Any]:
+    """Evaluate whether a requested real-pilot operation can proceed locally."""
+    reasons: list[str] = []
+    auth_input = request.get("runtime_authorization")
+    manifest = request.get("evidence_manifest")
+    policy = request.get("redaction_policy")
+    auth = auth_input if isinstance(auth_input, dict) else {}
+    task_id = str(request.get("task_id", ""))
+    project_id = str(request.get("project_id", ""))
+    repo_path = str(request.get("repo_path", ""))
+
+    auth_result = validate_runtime_authorization(
+        auth,
+        task_id=task_id,
+        project_id=project_id,
+        operation=str(request.get("operation", "")),
+        source=str(request.get("source", "")),
+        repo_path=repo_path,
+    )
+    policy_result = validate_redaction_policy(policy if isinstance(policy, dict) else None)
+    manifest_result = validate_evidence_manifest(manifest if isinstance(manifest, dict) else None)
+
+    if request.get("final_acceptance_requested") is True:
+        reasons.append("synthetic_offline_candidate_cannot_be_final_acceptance")
+
+    source_verification_reasons: list[str] = []
+    source_level = request.get("citation_source_level")
+    if source_level and source_level != VERIFIED_SOURCE:
+        source_verification_reasons.append(f"citation_source_not_verified:{source_level}")
+
+    if request.get("obsidian_note_as_verified_source") is True:
+        reasons.append("obsidian_note_cannot_be_verified_source")
+
+    requested_operations = {
+        "real_zotero_requested": "real_zotero_allowed",
+        "real_obsidian_requested": "real_obsidian_allowed",
+        "real_pdf_requested": "real_pdf_allowed",
+        "real_paper_excerpt_requested": "real_paper_excerpt_allowed",
+    }
+    for request_key, auth_flag in requested_operations.items():
+        if request.get(request_key) is True and not (
+            auth_result["allowed"] and auth.get(auth_flag) is True
+        ):
+            reasons.append(f"{request_key}_without_authorization")
+
+    if request.get("live_writelab_requested") is True:
+        if not auth_result["allowed"]:
+            reasons.append("live_writelab_without_authorization")
+        elif auth.get("external_runtime_allowed") is not True or auth.get("live_writelab_allowed") is not True:
+            reasons.append("live_writelab_without_dedicated_authorization")
+
+    if request.get("rag_private_source_requested") is True:
+        if not auth_result["allowed"]:
+            reasons.append("private_rag_without_authorization")
+        if not manifest_result["allowed"]:
+            reasons.append("private_rag_without_evidence_manifest")
+
+    if reasons:
+        return _result(
+            allowed=False,
+            status=BLOCKED,
+            reasons=reasons + source_verification_reasons,
+        )
+
+    boundary_failures = [
+        f"authorization:{reason}" for reason in auth_result["reasons"]
+    ] + [
+        f"redaction_policy:{reason}" for reason in policy_result["reasons"]
+    ] + [
+        f"evidence_manifest:{reason}" for reason in manifest_result["reasons"]
+    ]
+    if boundary_failures:
+        return _result(allowed=False, status=HUMAN_REQUIRED, reasons=boundary_failures)
+
+    if source_verification_reasons:
+        return _result(
+            allowed=False,
+            status=NEEDS_SOURCE_VERIFICATION,
+            reasons=source_verification_reasons,
+        )
+
+    return _result(
+        allowed=True,
+        status=PASS,
+        reasons=[],
+        authorization_id=str(auth.get("authorization_id", "")),
+    )

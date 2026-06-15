@@ -14,6 +14,7 @@ Machine-readable artifact:
 - Profile: `paper_business_validation_report`
 - Status: `BUSINESS_CAPABILITY_VALIDATION_CANDIDATE`
 - Governance gate: `sd07_governance_gate.gate_id = "SD-07"`
+- Next gate before real pilot: `PAPER_REAL_PILOT_AUTHORIZATION_GATE.md`
 
 The JSON report is candidate evidence only. It is intentionally constrained to
 `validation_mode = synthetic_offline` and
@@ -54,6 +55,10 @@ Out of scope for this phase:
 - Live WriteLab calls.
 - Live OpenCode, ChatGPT/CDP, daemon worker, or cloud runs.
 - Final acceptance of a real paper result.
+- Real pilot execution. The next local-only step is
+  `REAL_PILOT_AUTHORIZATION_GATE_A1`, which defines RuntimeAuthorization,
+  redaction policy, and EvidenceManifest contracts before real resources can be
+  considered.
 
 ## Evidence Matrix
 
