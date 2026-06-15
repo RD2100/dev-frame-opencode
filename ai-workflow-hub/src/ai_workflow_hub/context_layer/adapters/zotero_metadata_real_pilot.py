@@ -632,6 +632,19 @@ def build_real_zotero_metadata_pilot_report(
 
     records = [_normalize_item(item) for item in items]
     records = [record for record in records if record]
+    if not records:
+        return {
+            **scoped_base,
+            "connection": {
+                **base["connection"],
+                "metadata_format_detected": metadata_format,
+            },
+            "pilot_status": CONNECTION_REQUIRED,
+            "source_available": False,
+            "human_required": True,
+            "authorization_result": auth_result,
+            "reasons": ["empty_or_unrecognized_metadata_export"],
+        }
     fingerprints = [_fingerprint(record) for record in records]
     redacted_samples = [
         {

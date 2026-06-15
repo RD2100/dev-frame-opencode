@@ -546,6 +546,48 @@ def test_export_item_count_limit_is_blocked(tmp_path):
     assert report["scope_limits"]["item_count_within_limit"] is False
 
 
+def test_unrecognized_json_metadata_export_is_connection_required(tmp_path):
+    decision_path = tmp_path / "decision.json"
+    export_path = tmp_path / "unrecognized-export.json"
+    write_decision(decision_path)
+    export_path.write_text(
+        json.dumps([{"unexpected": "value"}]),
+        encoding="utf-8",
+    )
+
+    report = build_real_zotero_metadata_pilot_report(
+        authorization_decision_path=decision_path,
+        source_mode="export_file",
+        export_path=export_path,
+        generated_at="2026-06-15T00:00:00+00:00",
+    )
+
+    jsonschema.validate(instance=report, schema=load_schema())
+    assert report["pilot_status"] == "ZOTERO_METADATA_CONNECTION_REQUIRED"
+    assert report["human_required"] is True
+    assert report["reasons"] == ["empty_or_unrecognized_metadata_export"]
+    assert report["scope_limits"]["item_count"] == 1
+
+
+def test_empty_json_metadata_object_is_connection_required(tmp_path):
+    decision_path = tmp_path / "decision.json"
+    export_path = tmp_path / "empty-object-export.json"
+    write_decision(decision_path)
+    export_path.write_text(json.dumps({}), encoding="utf-8")
+
+    report = build_real_zotero_metadata_pilot_report(
+        authorization_decision_path=decision_path,
+        source_mode="export_file",
+        export_path=export_path,
+        generated_at="2026-06-15T00:00:00+00:00",
+    )
+
+    jsonschema.validate(instance=report, schema=load_schema())
+    assert report["pilot_status"] == "ZOTERO_METADATA_CONNECTION_REQUIRED"
+    assert report["human_required"] is True
+    assert report["reasons"] == ["empty_or_unrecognized_metadata_export"]
+
+
 def test_pdf_export_file_type_is_blocked_before_reading(tmp_path):
     decision_path = tmp_path / "decision.json"
     export_path = tmp_path / "not-metadata.pdf"

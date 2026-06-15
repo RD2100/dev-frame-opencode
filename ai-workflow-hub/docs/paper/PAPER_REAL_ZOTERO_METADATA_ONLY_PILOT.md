@@ -62,6 +62,11 @@ If a remaining candidate metadata file cannot be decoded as UTF-8 text, the
 report returns `ZOTERO_METADATA_CONNECTION_REQUIRED` with
 `unsupported_or_non_utf8_metadata_export`.
 
+Candidate exports that parse but contain no recognizable metadata records return
+`ZOTERO_METADATA_CONNECTION_REQUIRED` with
+`empty_or_unrecognized_metadata_export`; an empty metadata summary is never
+treated as a successful pilot.
+
 ## Supported Export Formats
 
 The pilot currently accepts JSON metadata exports, local BibTeX metadata
