@@ -3,9 +3,10 @@
 Status: entrypoint ready; real metadata read requires connection parameters.
 
 This pilot is the first authorized real paper step. It only reads a
-user-provided Zotero metadata export file. It does not read Zotero attachments,
-PDF files, full text, Obsidian notes, private RAG sources, redacted excerpts,
-live WriteLab, browser/CDP, cloud services, or API tokens.
+user-provided Zotero metadata export file. It does not discover or read Zotero
+attachments, local Zotero storage, PDF files, full text, Obsidian notes,
+private RAG sources, redacted excerpts, live WriteLab, browser/CDP, cloud
+services, or API tokens.
 
 ## CLI
 
@@ -34,6 +35,23 @@ The same values can be passed with:
 If any required input is missing, the report returns
 `ZOTERO_METADATA_CONNECTION_REQUIRED`.
 
+## Supported Export Formats
+
+The pilot currently accepts JSON metadata exports only. It detects the export
+shape and records it in `connection.metadata_format_detected`:
+
+- `zotero_api_json`: Zotero API-style JSON or an `items[].data` wrapper.
+- `better_bibtex_json`: Better BibTeX JSON containing `citationKey` or
+  `citekey`.
+- `csl_json`: CSL JSON containing `id` plus `type` or `title`.
+- `zotero_metadata_json`: generic JSON metadata accepted by the local
+  metadata-only normalizer.
+
+BibTeX and RDF/XML are detected but not parsed by this pilot. They return
+`ZOTERO_METADATA_CONNECTION_REQUIRED` with
+`unsupported_metadata_format:bibtex` or `unsupported_metadata_format:rdf`
+until a dedicated safe parser is implemented and reviewed.
+
 ## Allowed Output
 
 The report contains counts, fingerprints, redacted samples, and an
@@ -60,11 +78,24 @@ Allowed metadata fields include:
 
 The pilot fails closed if the export contains fields such as:
 
+- `abstract`
+- `abstractNote`
+- `annotation`
+- `annotations`
+- `attachment`
+- `attachmentPath`
 - `zotero_attachment_path`
+- `localLibraryPath`
+- `itemURI`
+- `path`
+- `storage`
+- `uri`
 - `pdf_text`
 - `pdf_full_text`
 - `full_text`
 - `paragraph_text`
+- `note`
+- `notes`
 - `private_notes_raw`
 - `matched_text`
 - `text_span`

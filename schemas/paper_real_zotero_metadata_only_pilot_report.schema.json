@@ -43,6 +43,7 @@
         "authorization_decision_path_present",
         "source_mode",
         "export_path_present",
+        "metadata_format_detected",
         "uses_api_key",
         "uses_browser_cdp",
         "uses_cloud"
@@ -51,6 +52,19 @@
         "authorization_decision_path_present": {"type": "boolean"},
         "source_mode": {"type": "string"},
         "export_path_present": {"type": "boolean"},
+        "metadata_format_detected": {
+          "type": "string",
+          "enum": [
+            "",
+            "better_bibtex_json",
+            "bibtex",
+            "csl_json",
+            "rdf",
+            "unknown",
+            "zotero_api_json",
+            "zotero_metadata_json"
+          ]
+        },
         "uses_api_key": {"type": "boolean", "const": false},
         "uses_browser_cdp": {"type": "boolean", "const": false},
         "uses_cloud": {"type": "boolean", "const": false}

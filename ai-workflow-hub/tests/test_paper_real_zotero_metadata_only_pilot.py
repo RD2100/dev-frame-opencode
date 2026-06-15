@@ -87,6 +87,7 @@ def test_export_file_metadata_only_pilot_passes_with_authorization(tmp_path):
 
     jsonschema.validate(instance=report, schema=load_schema())
     assert report["pilot_status"] == "PASS_METADATA_ONLY"
+    assert report["connection"]["metadata_format_detected"] == "zotero_api_json"
     assert report["source_available"] is True
     assert report["human_required"] is False
     assert report["metadata_summary"]["item_count"] == 1
@@ -115,7 +116,158 @@ def test_export_file_with_utf8_bom_is_supported(tmp_path):
     )
 
     assert report["pilot_status"] == "PASS_METADATA_ONLY"
+    assert report["connection"]["metadata_format_detected"] == "zotero_api_json"
     assert report["metadata_summary"]["item_count"] == 1
+
+
+def test_better_bibtex_json_export_is_supported_without_raw_metadata_dump(tmp_path):
+    decision_path = tmp_path / "decision.json"
+    export_path = tmp_path / "better-bibtex-export.json"
+    write_decision(decision_path)
+    export_path.write_text(
+        json.dumps(
+            [
+                {
+                    "citationKey": "Lovelace2026Metadata",
+                    "itemType": "journalArticle",
+                    "title": "Better BibTeX Metadata Only",
+                    "creators": [{"firstName": "Ada", "lastName": "Lovelace"}],
+                    "date": "2026",
+                    "DOI": "10.0000/bbt",
+                }
+            ]
+        ),
+        encoding="utf-8",
+    )
+
+    report = build_real_zotero_metadata_pilot_report(
+        authorization_decision_path=decision_path,
+        source_mode="export_file",
+        export_path=export_path,
+        generated_at="2026-06-15T00:00:00+00:00",
+    )
+
+    jsonschema.validate(instance=report, schema=load_schema())
+    assert report["pilot_status"] == "PASS_METADATA_ONLY"
+    assert report["connection"]["metadata_format_detected"] == "better_bibtex_json"
+    assert report["metadata_summary"]["item_count"] == 1
+    assert "Better BibTeX Metadata Only" not in json.dumps(report, ensure_ascii=False)
+
+
+def test_csl_json_export_is_supported_without_raw_metadata_dump(tmp_path):
+    decision_path = tmp_path / "decision.json"
+    export_path = tmp_path / "csl-export.json"
+    write_decision(decision_path)
+    export_path.write_text(
+        json.dumps(
+            [
+                {
+                    "id": "doe2026",
+                    "type": "article-journal",
+                    "title": "CSL Metadata Only",
+                    "author": [{"given": "Ada", "family": "Lovelace"}],
+                    "issued": {"date-parts": [[2026]]},
+                    "container-title": "CSL Journal",
+                    "DOI": "10.0000/csl",
+                }
+            ]
+        ),
+        encoding="utf-8",
+    )
+
+    report = build_real_zotero_metadata_pilot_report(
+        authorization_decision_path=decision_path,
+        source_mode="export_file",
+        export_path=export_path,
+        generated_at="2026-06-15T00:00:00+00:00",
+    )
+
+    jsonschema.validate(instance=report, schema=load_schema())
+    assert report["pilot_status"] == "PASS_METADATA_ONLY"
+    assert report["connection"]["metadata_format_detected"] == "csl_json"
+    assert report["metadata_summary"]["item_count"] == 1
+    assert "CSL Metadata Only" not in json.dumps(report, ensure_ascii=False)
+
+
+def test_zotero_api_json_items_export_is_supported(tmp_path):
+    decision_path = tmp_path / "decision.json"
+    export_path = tmp_path / "zotero-api-export.json"
+    write_decision(decision_path)
+    export_path.write_text(
+        json.dumps(
+            {
+                "items": [
+                    {
+                        "data": {
+                            "key": "WXYZ9876",
+                            "itemType": "book",
+                            "title": "Nested API Metadata Only",
+                            "creators": [{"name": "Metadata Author"}],
+                            "date": "2026",
+                        }
+                    }
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    report = build_real_zotero_metadata_pilot_report(
+        authorization_decision_path=decision_path,
+        source_mode="export_file",
+        export_path=export_path,
+        generated_at="2026-06-15T00:00:00+00:00",
+    )
+
+    jsonschema.validate(instance=report, schema=load_schema())
+    assert report["pilot_status"] == "PASS_METADATA_ONLY"
+    assert report["connection"]["metadata_format_detected"] == "zotero_api_json"
+    assert report["metadata_summary"]["item_count"] == 1
+    assert "Nested API Metadata Only" not in json.dumps(report, ensure_ascii=False)
+
+
+def test_bibtex_export_is_detected_but_not_parsed_without_parser_support(tmp_path):
+    decision_path = tmp_path / "decision.json"
+    export_path = tmp_path / "zotero-export.bib"
+    write_decision(decision_path)
+    export_path.write_text(
+        "@article{doe2026,title={BibTeX Metadata Export}}",
+        encoding="utf-8",
+    )
+
+    report = build_real_zotero_metadata_pilot_report(
+        authorization_decision_path=decision_path,
+        source_mode="export_file",
+        export_path=export_path,
+        generated_at="2026-06-15T00:00:00+00:00",
+    )
+
+    jsonschema.validate(instance=report, schema=load_schema())
+    assert report["pilot_status"] == "ZOTERO_METADATA_CONNECTION_REQUIRED"
+    assert report["connection"]["metadata_format_detected"] == "bibtex"
+    assert report["reasons"] == ["unsupported_metadata_format:bibtex"]
+
+
+def test_rdf_export_is_detected_but_not_parsed_without_parser_support(tmp_path):
+    decision_path = tmp_path / "decision.json"
+    export_path = tmp_path / "zotero-export.rdf"
+    write_decision(decision_path)
+    export_path.write_text(
+        '<?xml version="1.0"?><rdf:RDF></rdf:RDF>',
+        encoding="utf-8",
+    )
+
+    report = build_real_zotero_metadata_pilot_report(
+        authorization_decision_path=decision_path,
+        source_mode="export_file",
+        export_path=export_path,
+        generated_at="2026-06-15T00:00:00+00:00",
+    )
+
+    jsonschema.validate(instance=report, schema=load_schema())
+    assert report["pilot_status"] == "ZOTERO_METADATA_CONNECTION_REQUIRED"
+    assert report["connection"]["metadata_format_detected"] == "rdf"
+    assert report["reasons"] == ["unsupported_metadata_format:rdf"]
 
 
 def test_export_with_forbidden_fields_is_blocked(tmp_path):
@@ -138,6 +290,41 @@ def test_export_with_forbidden_fields_is_blocked(tmp_path):
     assert report["pilot_status"] == "BLOCKED"
     assert "pdf_text" in report["forbidden_fields"]
     assert report["privacy_boundary"]["raw_sensitive_fields_absent"] is True
+
+
+def test_export_with_zotero_storage_or_note_fields_is_blocked(tmp_path):
+    decision_path = tmp_path / "decision.json"
+    export_path = tmp_path / "unsafe-storage-export.json"
+    write_decision(decision_path)
+    export_path.write_text(
+        json.dumps(
+            [
+                {
+                    "key": "BAD2",
+                    "itemType": "journalArticle",
+                    "title": "Unsafe Storage",
+                    "localLibraryPath": "C:/Users/RD/Zotero/storage/PRIVATE/file.pdf",
+                    "abstractNote": "Private abstract text",
+                    "itemURI": "zotero://select/items/PRIVATE",
+                }
+            ]
+        ),
+        encoding="utf-8",
+    )
+
+    report = build_real_zotero_metadata_pilot_report(
+        authorization_decision_path=decision_path,
+        source_mode="export_file",
+        export_path=export_path,
+        generated_at="2026-06-15T00:00:00+00:00",
+    )
+
+    jsonschema.validate(instance=report, schema=load_schema())
+    assert report["pilot_status"] == "BLOCKED"
+    assert report["connection"]["metadata_format_detected"] == "zotero_api_json"
+    assert {"abstractNote", "itemURI", "localLibraryPath"}.issubset(
+        set(report["forbidden_fields"])
+    )
 
 
 def test_web_api_mode_is_not_authorized(tmp_path):
@@ -203,3 +390,4 @@ def test_pilot_cli_can_read_authorized_export_file(tmp_path):
     assert file_report == stdout_report
     jsonschema.validate(instance=file_report, schema=load_schema())
     assert file_report["pilot_status"] == "PASS_METADATA_ONLY"
+    assert file_report["connection"]["metadata_format_detected"] == "zotero_api_json"

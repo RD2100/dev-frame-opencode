@@ -21,6 +21,17 @@ CONNECTION_REQUIRED = "ZOTERO_METADATA_CONNECTION_REQUIRED"
 BLOCKED = "BLOCKED"
 
 ALLOWED_EXPORT_MODES = {"export_file"}
+SUPPORTED_METADATA_FORMATS = {
+    "better_bibtex_json",
+    "csl_json",
+    "zotero_api_json",
+    "zotero_metadata_json",
+}
+UNSUPPORTED_METADATA_FORMATS = {
+    "bibtex",
+    "rdf",
+    "unknown",
+}
 ALLOWED_METADATA_FIELDS = {
     "item_key",
     "item_type",
@@ -39,21 +50,34 @@ ALLOWED_METADATA_FIELDS = {
 }
 FORBIDDEN_EXPORT_FIELDS = {
     "abstract",
+    "abstractNote",
+    "annotation",
+    "annotations",
     "attachment",
+    "attachmentPath",
     "attachments",
     "attachments_raw",
+    "content",
     "file",
+    "filePath",
     "files",
     "full_text",
+    "itemURI",
+    "linkMode",
+    "localLibraryPath",
     "local_file_path_to_private_pdf",
     "matched_text",
+    "note",
     "notes",
     "paragraph_text",
+    "path",
     "pdf",
     "pdf_full_text",
     "pdf_text",
     "private_notes_raw",
+    "storage",
     "text_span",
+    "uri",
     "user_annotations_raw",
     "writelab_token",
     "zotero_attachment_path",
@@ -104,6 +128,30 @@ def _as_items(raw: Any) -> list[dict[str, Any]]:
     return items
 
 
+def _detect_text_format(path: Path, text: str) -> str:
+    suffix = path.suffix.lower()
+    stripped = text.lstrip("\ufeff\r\n\t ")
+    if suffix == ".bib" or stripped.startswith("@"):
+        return "bibtex"
+    if suffix in {".rdf", ".xml"} or stripped.startswith("<?xml") or "<rdf:RDF" in stripped[:500]:
+        return "rdf"
+    return "unknown"
+
+
+def _detect_json_format(raw: Any) -> str:
+    items = _as_items(raw)
+    if not items:
+        return "unknown"
+    first = items[0]
+    if "citationKey" in first or "citekey" in first:
+        return "better_bibtex_json"
+    if "itemType" in first or "key" in first:
+        return "zotero_api_json"
+    if "id" in first and ("type" in first or "title" in first):
+        return "csl_json"
+    return "zotero_metadata_json"
+
+
 def _creator_names(creators: Any) -> list[str]:
     if not isinstance(creators, list):
         return []
@@ -115,8 +163,8 @@ def _creator_names(creators: Any) -> list[str]:
             full = " ".join(
                 part
                 for part in (
-                    str(creator.get("firstName", "")).strip(),
-                    str(creator.get("lastName", "")).strip(),
+                    str(creator.get("firstName") or creator.get("given") or "").strip(),
+                    str(creator.get("lastName") or creator.get("family") or "").strip(),
                 )
                 if part
             )
@@ -127,19 +175,39 @@ def _creator_names(creators: Any) -> list[str]:
     return names
 
 
+def _issued_year(item: dict[str, Any]) -> int | None:
+    issued = item.get("issued")
+    if not isinstance(issued, dict):
+        return None
+    date_parts = issued.get("date-parts")
+    if not isinstance(date_parts, list) or not date_parts:
+        return None
+    first_part = date_parts[0]
+    if not isinstance(first_part, list) or not first_part:
+        return None
+    year = first_part[0]
+    return year if isinstance(year, int) else None
+
+
 def _normalize_item(item: dict[str, Any]) -> dict[str, Any]:
     date_text = str(item.get("date", "") or "")
     year = item.get("year")
     if year is None and date_text[:4].isdigit():
         year = int(date_text[:4])
+    if year is None:
+        year = _issued_year(item)
     normalized = {
-        "item_key": item.get("item_key") or item.get("key") or item.get("itemKey"),
+        "item_key": item.get("item_key") or item.get("key") or item.get("itemKey") or item.get("id"),
         "item_type": item.get("item_type") or item.get("itemType") or item.get("type"),
         "title": item.get("title"),
         "creators": _creator_names(item.get("creators") or item.get("authors")),
         "year": year,
         "date": item.get("date"),
-        "publication_title": item.get("publicationTitle") or item.get("publication_title"),
+        "publication_title": (
+            item.get("publicationTitle")
+            or item.get("publication_title")
+            or item.get("container-title")
+        ),
         "publisher": item.get("publisher"),
         "doi": item.get("DOI") or item.get("doi"),
         "isbn": item.get("ISBN") or item.get("isbn"),
@@ -180,6 +248,7 @@ def build_real_zotero_metadata_pilot_report(
             "authorization_decision_path_present": bool(authorization_decision_path),
             "source_mode": source_mode or "",
             "export_path_present": bool(export_path),
+            "metadata_format_detected": "",
             "uses_api_key": False,
             "uses_browser_cdp": False,
             "uses_cloud": False,
@@ -230,11 +299,37 @@ def build_real_zotero_metadata_pilot_report(
     if not export.exists():
         return {**base, **_connection_required("zotero_metadata_export_path_not_found")}
 
-    raw = json.loads(export.read_text(encoding="utf-8-sig"))
+    export_text = export.read_text(encoding="utf-8-sig")
+    try:
+        raw = json.loads(export_text)
+    except json.JSONDecodeError:
+        metadata_format = _detect_text_format(export, export_text)
+        return {
+            **base,
+            "connection": {
+                **base["connection"],
+                "metadata_format_detected": metadata_format,
+            },
+            **_connection_required(f"unsupported_metadata_format:{metadata_format}"),
+        }
+    metadata_format = _detect_json_format(raw)
+    if metadata_format in UNSUPPORTED_METADATA_FORMATS:
+        return {
+            **base,
+            "connection": {
+                **base["connection"],
+                "metadata_format_detected": metadata_format,
+            },
+            **_connection_required(f"unsupported_metadata_format:{metadata_format}"),
+        }
     forbidden = sorted(FORBIDDEN_EXPORT_FIELDS.intersection(_iter_keys(raw)))
     if forbidden:
         return {
             **base,
+            "connection": {
+                **base["connection"],
+                "metadata_format_detected": metadata_format,
+            },
             "pilot_status": BLOCKED,
             "source_available": False,
             "human_required": True,
@@ -258,6 +353,10 @@ def build_real_zotero_metadata_pilot_report(
     ]
     return {
         **base,
+        "connection": {
+            **base["connection"],
+            "metadata_format_detected": metadata_format,
+        },
         "pilot_status": PASS_METADATA_ONLY,
         "source_available": True,
         "human_required": False,
