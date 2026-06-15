@@ -24,6 +24,16 @@ BLOCKED = "BLOCKED"
 ALLOWED_EXPORT_MODES = {"export_file"}
 MAX_EXPORT_BYTES = 5 * 1024 * 1024
 MAX_EXPORT_ITEMS = 500
+FORBIDDEN_EXPORT_SUFFIXES = {
+    ".db",
+    ".doc",
+    ".docx",
+    ".enl",
+    ".pdf",
+    ".sqlite",
+    ".sqlite3",
+    ".zip",
+}
 SUPPORTED_METADATA_FORMATS = {
     "bibtex",
     "better_bibtex_json",
@@ -432,6 +442,11 @@ def _scope_limits(export_size_bytes: int = 0, item_count: int = 0) -> dict[str, 
     }
 
 
+def _forbidden_export_suffix(path: Path) -> str | None:
+    suffix = path.suffix.lower()
+    return suffix if suffix in FORBIDDEN_EXPORT_SUFFIXES else None
+
+
 def build_real_zotero_metadata_pilot_report(
     *,
     authorization_decision_path: str | Path | None,
@@ -504,6 +519,18 @@ def build_real_zotero_metadata_pilot_report(
     if not export.exists():
         return {**base, **_connection_required("zotero_metadata_export_path_not_found")}
 
+    forbidden_suffix = _forbidden_export_suffix(export)
+    if forbidden_suffix:
+        return {
+            **base,
+            "pilot_status": BLOCKED,
+            "source_available": False,
+            "human_required": True,
+            "authorization_result": auth_result,
+            "reasons": ["non_metadata_export_file_type"],
+            "forbidden_file_suffix": forbidden_suffix,
+        }
+
     export_size_bytes = export.stat().st_size
     scoped_base = {**base, "scope_limits": _scope_limits(export_size_bytes=export_size_bytes)}
     if export_size_bytes > MAX_EXPORT_BYTES:
@@ -516,7 +543,17 @@ def build_real_zotero_metadata_pilot_report(
             "reasons": ["metadata_export_size_limit_exceeded"],
         }
 
-    export_text = export.read_text(encoding="utf-8-sig")
+    try:
+        export_text = export.read_text(encoding="utf-8-sig")
+    except UnicodeDecodeError:
+        return {
+            **scoped_base,
+            "pilot_status": CONNECTION_REQUIRED,
+            "source_available": False,
+            "human_required": True,
+            "authorization_result": auth_result,
+            "reasons": ["unsupported_or_non_utf8_metadata_export"],
+        }
     try:
         raw = json.loads(export_text)
     except json.JSONDecodeError:

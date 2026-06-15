@@ -49,6 +49,19 @@ If the export file exceeds the size limit, the report returns `BLOCKED` with
 exceeds the item limit, the report returns `BLOCKED` with
 `metadata_export_item_count_limit_exceeded`.
 
+## File Type And Encoding Guard
+
+The pilot only accepts text metadata exports. It blocks obvious non-metadata
+file types before reading content, including:
+
+- PDF and Office documents: `.pdf`, `.doc`, `.docx`
+- Zotero or EndNote databases/libraries: `.sqlite`, `.sqlite3`, `.db`, `.enl`
+- Archives: `.zip`
+
+If a remaining candidate metadata file cannot be decoded as UTF-8 text, the
+report returns `ZOTERO_METADATA_CONNECTION_REQUIRED` with
+`unsupported_or_non_utf8_metadata_export`.
+
 ## Supported Export Formats
 
 The pilot currently accepts JSON metadata exports, local BibTeX metadata

@@ -546,6 +546,65 @@ def test_export_item_count_limit_is_blocked(tmp_path):
     assert report["scope_limits"]["item_count_within_limit"] is False
 
 
+def test_pdf_export_file_type_is_blocked_before_reading(tmp_path):
+    decision_path = tmp_path / "decision.json"
+    export_path = tmp_path / "not-metadata.pdf"
+    write_decision(decision_path)
+    export_path.write_bytes(b"%PDF-1.7 private attachment bytes")
+
+    report = build_real_zotero_metadata_pilot_report(
+        authorization_decision_path=decision_path,
+        source_mode="export_file",
+        export_path=export_path,
+        generated_at="2026-06-15T00:00:00+00:00",
+    )
+
+    jsonschema.validate(instance=report, schema=load_schema())
+    assert report["pilot_status"] == "BLOCKED"
+    assert report["human_required"] is True
+    assert report["reasons"] == ["non_metadata_export_file_type"]
+    assert report["forbidden_file_suffix"] == ".pdf"
+
+
+def test_zotero_database_export_file_type_is_blocked_before_reading(tmp_path):
+    decision_path = tmp_path / "decision.json"
+    export_path = tmp_path / "zotero.sqlite"
+    write_decision(decision_path)
+    export_path.write_bytes(b"SQLite format 3\x00private zotero database bytes")
+
+    report = build_real_zotero_metadata_pilot_report(
+        authorization_decision_path=decision_path,
+        source_mode="export_file",
+        export_path=export_path,
+        generated_at="2026-06-15T00:00:00+00:00",
+    )
+
+    jsonschema.validate(instance=report, schema=load_schema())
+    assert report["pilot_status"] == "BLOCKED"
+    assert report["human_required"] is True
+    assert report["reasons"] == ["non_metadata_export_file_type"]
+    assert report["forbidden_file_suffix"] == ".sqlite"
+
+
+def test_non_utf8_metadata_export_is_connection_required_not_crash(tmp_path):
+    decision_path = tmp_path / "decision.json"
+    export_path = tmp_path / "non-utf8-export.ris"
+    write_decision(decision_path)
+    export_path.write_bytes(b"\xff\xfe\x00\x00")
+
+    report = build_real_zotero_metadata_pilot_report(
+        authorization_decision_path=decision_path,
+        source_mode="export_file",
+        export_path=export_path,
+        generated_at="2026-06-15T00:00:00+00:00",
+    )
+
+    jsonschema.validate(instance=report, schema=load_schema())
+    assert report["pilot_status"] == "ZOTERO_METADATA_CONNECTION_REQUIRED"
+    assert report["human_required"] is True
+    assert report["reasons"] == ["unsupported_or_non_utf8_metadata_export"]
+
+
 def test_web_api_mode_is_not_authorized(tmp_path):
     decision_path = tmp_path / "decision.json"
     export_path = tmp_path / "zotero-export.json"
