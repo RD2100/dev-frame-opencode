@@ -2942,6 +2942,7 @@ _PAPER_REAL_PILOT_PROGRESS = {
     "real_pilot_preauth_packet_ready": True,
     "agent_acceptance_paper_real_pilot_rules_ready": True,
     "local_only_dry_run_after_agent_acceptance_ready": True,
+    "runtime_authorization_request_ready": True,
     "real_private_source_access_blocked": True,
     "live_writelab_blocked": True,
     "final_acceptance_not_claimed": True,
@@ -3003,6 +3004,7 @@ def _build_paper_business_validation_report(
             "This report is candidate evidence and cannot claim final acceptance.",
             "Real Zotero library and real Obsidian vault access require future authorization.",
             "Agent-acceptance paper real pilot rules are ready but do not authorize real resources.",
+            "RuntimeAuthorization request is metadata-only and still requires human approval.",
         ],
     }
 
@@ -3082,6 +3084,27 @@ def paper_real_pilot_preauth(
             encoding="utf-8",
         )
     _emit_json(packet)
+
+@paper_app.command("real-pilot-authorization-request")
+def paper_real_pilot_authorization_request(
+    output: Optional[Path] = typer.Option(
+        None, "--output", "-o", help="Optional path to write JSON request",
+    ),
+):
+    """Emit a Zotero metadata-only RuntimeAuthorization request packet."""
+    init_env()
+    from ai_workflow_hub.context_layer.adapters.paper_real_pilot_authorization_request import (
+        build_runtime_authorization_request,
+    )
+
+    request = build_runtime_authorization_request()
+    if output is not None:
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text(
+            json.dumps(request, indent=2, ensure_ascii=False),
+            encoding="utf-8",
+        )
+    _emit_json(request)
 
 @paper_app.command("create")
 def paper_create(

@@ -133,6 +133,7 @@ def test_business_validation_report_matches_machine_schema():
     assert progress["real_pilot_preauth_packet_ready"] is True
     assert progress["agent_acceptance_paper_real_pilot_rules_ready"] is True
     assert progress["local_only_dry_run_after_agent_acceptance_ready"] is True
+    assert progress["runtime_authorization_request_ready"] is True
     assert progress["real_private_source_access_blocked"] is True
     assert progress["live_writelab_blocked"] is True
     assert progress["final_acceptance_not_claimed"] is True
@@ -212,6 +213,7 @@ def test_business_validation_cli_emits_schema_valid_json():
         report["real_pilot_progress"]["agent_acceptance_paper_real_pilot_rules_ready"]
         is True
     )
+    assert report["real_pilot_progress"]["runtime_authorization_request_ready"] is True
 
 
 def test_business_validation_cli_can_write_artifact(tmp_path):

@@ -13,9 +13,18 @@ python -m ai_workflow_hub.cli paper real-pilot-preauth `
   --output paper-real-pilot-preauth-packet.json
 ```
 
+RuntimeAuthorization request CLI:
+
+```powershell
+$env:PYTHONPATH='src'
+python -m ai_workflow_hub.cli paper real-pilot-authorization-request `
+  --output paper-real-pilot-runtime-authorization-request.json
+```
+
 Schema:
 
 - `schemas/paper_real_pilot_preauth_packet.schema.json`
+- `schemas/paper_real_pilot_runtime_authorization_request.schema.json`
 
 ## Packet Purpose
 
@@ -34,6 +43,23 @@ It explicitly records:
 - `fixture_authorization_reusable_for_real_access = false`
 - `live_resource_access_permitted = false`
 - `external_runtime_allowed = false`
+
+The RuntimeAuthorization request narrows the first real pilot request to:
+
+- `requested_pilot_stage = "zotero_metadata_only"`
+- `requested_sources = ["zotero_metadata"]`
+- `requested_operations = ["real_zotero_metadata"]`
+
+The request is not an authorization. It keeps:
+
+- `request_status = "RUNTIME_AUTHORIZATION_REQUIRED"`
+- `request_is_authorization = false`
+- `live_resource_access_permitted = false`
+- `real_zotero_allowed = false`
+- `real_obsidian_allowed = false`
+- `real_pdf_allowed = false`
+- `real_paper_excerpt_allowed = false`
+- `live_writelab_allowed = false`
 
 ## Pilot Scenario Matrix
 
@@ -85,3 +111,4 @@ The packet does not mean:
 - real PDF/full text is ready
 - live WriteLab is ready
 - final governance acceptance is reached
+- a RuntimeAuthorization request has been approved

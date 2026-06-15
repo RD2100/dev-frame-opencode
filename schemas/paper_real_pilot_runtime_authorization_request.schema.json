@@ -1,0 +1,173 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Paper Real Pilot RuntimeAuthorization Request",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "profile",
+    "schema_version",
+    "request_id",
+    "task_id",
+    "project_id",
+    "workflow_type",
+    "created_at",
+    "request_status",
+    "requested_pilot_stage",
+    "requested_sources",
+    "requested_operations",
+    "requested_repo_paths",
+    "authorization_kind",
+    "resource_binding",
+    "live_resource_access_permitted",
+    "real_zotero_allowed",
+    "real_obsidian_allowed",
+    "real_pdf_allowed",
+    "real_paper_excerpt_allowed",
+    "live_writelab_allowed",
+    "external_runtime_allowed",
+    "sensitive_fields",
+    "redaction_policy",
+    "evidence_manifest_required",
+    "evidence_manifest_requirements",
+    "reviewer_verdict_required",
+    "reviewer_verdict_options",
+    "default_recommended_decision",
+    "expiration_required",
+    "revocation_required",
+    "agent_acceptance_rules",
+    "request_is_authorization",
+    "real_pilot_ready",
+    "final_acceptance_claimed",
+    "non_claims",
+    "blocked_until_human_approval"
+  ],
+  "properties": {
+    "profile": {
+      "type": "string",
+      "const": "paper_real_pilot_runtime_authorization_request"
+    },
+    "schema_version": {"type": "string", "const": "1.0"},
+    "request_id": {"type": "string", "minLength": 1},
+    "task_id": {
+      "type": "string",
+      "const": "PAPER_REAL_PILOT_RUNTIME_AUTHORIZATION_REQUEST_A1"
+    },
+    "project_id": {"type": "string", "const": "dev-frame-opencode"},
+    "workflow_type": {"type": "string", "const": "paper"},
+    "created_at": {"type": "string", "minLength": 1},
+    "request_status": {
+      "type": "string",
+      "const": "RUNTIME_AUTHORIZATION_REQUIRED"
+    },
+    "requested_pilot_stage": {
+      "type": "string",
+      "const": "zotero_metadata_only"
+    },
+    "requested_sources": {
+      "type": "array",
+      "prefixItems": [{"type": "string", "const": "zotero_metadata"}],
+      "minItems": 1,
+      "maxItems": 1
+    },
+    "requested_operations": {
+      "type": "array",
+      "prefixItems": [{"type": "string", "const": "real_zotero_metadata"}],
+      "minItems": 1,
+      "maxItems": 1
+    },
+    "requested_repo_paths": {
+      "type": "array",
+      "minItems": 1,
+      "items": {"type": "string", "minLength": 1}
+    },
+    "authorization_kind": {
+      "type": "string",
+      "const": "human_runtime_authorization"
+    },
+    "resource_binding": {"type": "string", "const": "live_resource"},
+    "live_resource_access_permitted": {"type": "boolean", "const": false},
+    "real_zotero_allowed": {"type": "boolean", "const": false},
+    "real_obsidian_allowed": {"type": "boolean", "const": false},
+    "real_pdf_allowed": {"type": "boolean", "const": false},
+    "real_paper_excerpt_allowed": {"type": "boolean", "const": false},
+    "live_writelab_allowed": {"type": "boolean", "const": false},
+    "external_runtime_allowed": {"type": "boolean", "const": false},
+    "sensitive_fields": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": ["zotero_attachment_path", "user_identifier"]
+      }
+    },
+    "redaction_policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "policy_id",
+        "sensitive_fields_blocked_by_default",
+        "blocked_fields",
+        "allowed_output_fields",
+        "private_full_text_status"
+      ],
+      "properties": {
+        "policy_id": {"type": "string", "minLength": 1},
+        "sensitive_fields_blocked_by_default": {"type": "boolean", "const": true},
+        "blocked_fields": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+        "allowed_output_fields": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+        "private_full_text_status": {"type": "string", "const": "blocked"}
+      }
+    },
+    "evidence_manifest_required": {"type": "boolean", "const": true},
+    "evidence_manifest_requirements": {
+      "type": "array",
+      "minItems": 1,
+      "items": {"type": "string", "minLength": 1}
+    },
+    "reviewer_verdict_required": {"type": "boolean", "const": true},
+    "reviewer_verdict_options": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "enum": [
+          "APPROVE_METADATA_ONLY_ZOTERO_PILOT",
+          "REQUEST_MORE_REDACTION_DETAIL",
+          "REQUEST_NARROWER_SCOPE",
+          "REJECT_REAL_PILOT"
+        ]
+      }
+    },
+    "default_recommended_decision": {
+      "type": "string",
+      "const": "APPROVE_METADATA_ONLY_ZOTERO_PILOT"
+    },
+    "expiration_required": {"type": "boolean", "const": true},
+    "revocation_required": {"type": "boolean", "const": true},
+    "agent_acceptance_rules": {"type": "object"},
+    "request_is_authorization": {"type": "boolean", "const": false},
+    "real_pilot_ready": {"type": "boolean", "const": false},
+    "final_acceptance_claimed": {"type": "boolean", "const": false},
+    "non_claims": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "enum": [
+          "runtime_authorization_issued",
+          "real_pilot_ready",
+          "real_zotero_access_ready",
+          "real_obsidian_ready",
+          "real_pdf_or_full_text_ready",
+          "private_rag_ready",
+          "live_writelab_ready",
+          "final_governance_acceptance"
+        ]
+      }
+    },
+    "blocked_until_human_approval": {
+      "type": "array",
+      "minItems": 1,
+      "items": {"type": "string", "minLength": 1}
+    }
+  }
+}
