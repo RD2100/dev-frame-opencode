@@ -103,6 +103,9 @@ EvidenceManifest. It does not dump the user's full library into reports.
 The EvidenceManifest repeats `metadata_format_detected`, `scope_limits`, and
 `final_acceptance_claimed=false` so reviewers can check the boundary from the
 manifest without relying only on top-level report fields.
+For `PASS_METADATA_ONLY` reports, these EvidenceManifest boundary fields are
+schema-gated: missing `metadata_format_detected`, missing `scope_limits`, or
+`final_acceptance_claimed=true` is invalid report output.
 
 Allowed metadata fields include:
 

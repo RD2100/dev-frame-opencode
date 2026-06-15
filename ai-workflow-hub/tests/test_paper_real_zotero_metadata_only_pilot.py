@@ -5,6 +5,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import jsonschema
+import pytest
 from typer.testing import CliRunner
 
 from ai_workflow_hub.cli import app
@@ -104,6 +105,36 @@ def test_export_file_metadata_only_pilot_passes_with_authorization(tmp_path):
     assert report["evidence_manifest"]["scope_limits"] == report["scope_limits"]
     assert report["evidence_manifest"]["raw_sensitive_fields_absent"] is True
     assert report["evidence_manifest"]["final_acceptance_claimed"] is False
+
+
+def test_pass_report_schema_requires_manifest_boundary_fields(tmp_path):
+    decision_path = tmp_path / "decision.json"
+    export_path = tmp_path / "zotero-export.json"
+    write_decision(decision_path)
+    write_export(export_path)
+
+    report = build_real_zotero_metadata_pilot_report(
+        authorization_decision_path=decision_path,
+        source_mode="export_file",
+        export_path=export_path,
+        generated_at="2026-06-15T00:00:00+00:00",
+    )
+
+    schema = load_schema()
+    missing_format = json.loads(json.dumps(report))
+    del missing_format["evidence_manifest"]["metadata_format_detected"]
+    with pytest.raises(jsonschema.ValidationError):
+        jsonschema.validate(instance=missing_format, schema=schema)
+
+    missing_scope = json.loads(json.dumps(report))
+    del missing_scope["evidence_manifest"]["scope_limits"]
+    with pytest.raises(jsonschema.ValidationError):
+        jsonschema.validate(instance=missing_scope, schema=schema)
+
+    final_acceptance_claimed = json.loads(json.dumps(report))
+    final_acceptance_claimed["evidence_manifest"]["final_acceptance_claimed"] = True
+    with pytest.raises(jsonschema.ValidationError):
+        jsonschema.validate(instance=final_acceptance_claimed, schema=schema)
 
 
 def test_export_file_with_utf8_bom_is_supported(tmp_path):

@@ -18,6 +18,17 @@
     "source_available",
     "human_required"
   ],
+  "allOf": [
+    {
+      "if": {
+        "properties": {"pilot_status": {"const": "PASS_METADATA_ONLY"}},
+        "required": ["pilot_status"]
+      },
+      "then": {
+        "required": ["metadata_summary", "evidence_manifest"]
+      }
+    }
+  ],
   "properties": {
     "profile": {
       "type": "string",
@@ -131,6 +142,52 @@
         "redacted_samples": {"type": "array", "items": {"type": "object"}}
       }
     },
-    "evidence_manifest": {"type": "object"}
+    "evidence_manifest": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "manifest_id",
+        "task_id",
+        "runtime_authorization_ref",
+        "metadata_format_detected",
+        "scope_limits",
+        "source_records",
+        "retrieval_records",
+        "redaction_records",
+        "raw_sensitive_fields_absent",
+        "contains_real_private_content",
+        "contains_live_writelab_payload",
+        "final_acceptance_claimed",
+        "reviewer_required"
+      ],
+      "properties": {
+        "manifest_id": {"type": "string", "minLength": 1},
+        "task_id": {
+          "type": "string",
+          "const": "PAPER_REAL_ZOTERO_METADATA_ONLY_PILOT_A1"
+        },
+        "runtime_authorization_ref": {"type": "string", "minLength": 1},
+        "metadata_format_detected": {
+          "type": "string",
+          "enum": [
+            "better_bibtex_json",
+            "bibtex",
+            "csl_json",
+            "ris",
+            "zotero_api_json",
+            "zotero_metadata_json"
+          ]
+        },
+        "scope_limits": {"$ref": "#/properties/scope_limits"},
+        "source_records": {"type": "array", "minItems": 1},
+        "retrieval_records": {"type": "array"},
+        "redaction_records": {"type": "array", "minItems": 1},
+        "raw_sensitive_fields_absent": {"type": "boolean", "const": true},
+        "contains_real_private_content": {"type": "boolean", "const": false},
+        "contains_live_writelab_payload": {"type": "boolean", "const": false},
+        "final_acceptance_claimed": {"type": "boolean", "const": false},
+        "reviewer_required": {"type": "boolean", "const": true}
+      }
+    }
   }
 }
