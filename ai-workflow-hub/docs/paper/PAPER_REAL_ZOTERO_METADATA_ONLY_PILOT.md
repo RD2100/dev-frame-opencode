@@ -37,8 +37,9 @@ If any required input is missing, the report returns
 
 ## Supported Export Formats
 
-The pilot currently accepts JSON metadata exports only. It detects the export
-shape and records it in `connection.metadata_format_detected`:
+The pilot currently accepts JSON metadata exports and local BibTeX metadata
+exports. It detects the export shape and records it in
+`connection.metadata_format_detected`:
 
 - `zotero_api_json`: Zotero API-style JSON or an `items[].data` wrapper.
 - `better_bibtex_json`: Better BibTeX JSON containing `citationKey` or
@@ -46,11 +47,16 @@ shape and records it in `connection.metadata_format_detected`:
 - `csl_json`: CSL JSON containing `id` plus `type` or `title`.
 - `zotero_metadata_json`: generic JSON metadata accepted by the local
   metadata-only normalizer.
+- `bibtex`: local BibTeX text export parsed by the metadata-only parser.
 
-BibTeX and RDF/XML are detected but not parsed by this pilot. They return
-`ZOTERO_METADATA_CONNECTION_REQUIRED` with
-`unsupported_metadata_format:bibtex` or `unsupported_metadata_format:rdf`
+RDF/XML is detected but not parsed by this pilot. It returns
+`ZOTERO_METADATA_CONNECTION_REQUIRED` with `unsupported_metadata_format:rdf`
 until a dedicated safe parser is implemented and reviewed.
+
+BibTeX support is intentionally narrow. The parser only extracts metadata
+fields needed for counts, fingerprints, and redacted samples. Malformed or empty
+BibTeX returns `ZOTERO_METADATA_CONNECTION_REQUIRED` with
+`malformed_or_empty_bibtex_export`.
 
 ## Allowed Output
 
@@ -80,12 +86,14 @@ The pilot fails closed if the export contains fields such as:
 
 - `abstract`
 - `abstractNote`
+- `annote`
 - `annotation`
 - `annotations`
 - `attachment`
 - `attachmentPath`
 - `zotero_attachment_path`
 - `localLibraryPath`
+- `local-url`
 - `itemURI`
 - `path`
 - `storage`

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -22,13 +23,13 @@ BLOCKED = "BLOCKED"
 
 ALLOWED_EXPORT_MODES = {"export_file"}
 SUPPORTED_METADATA_FORMATS = {
+    "bibtex",
     "better_bibtex_json",
     "csl_json",
     "zotero_api_json",
     "zotero_metadata_json",
 }
 UNSUPPORTED_METADATA_FORMATS = {
-    "bibtex",
     "rdf",
     "unknown",
 }
@@ -53,6 +54,7 @@ FORBIDDEN_EXPORT_FIELDS = {
     "abstractNote",
     "annotation",
     "annotations",
+    "annote",
     "attachment",
     "attachmentPath",
     "attachments",
@@ -65,6 +67,7 @@ FORBIDDEN_EXPORT_FIELDS = {
     "itemURI",
     "linkMode",
     "localLibraryPath",
+    "local-url",
     "local_file_path_to_private_pdf",
     "matched_text",
     "note",
@@ -105,6 +108,11 @@ def _iter_keys(value: Any) -> set[str]:
             keys.update(_iter_keys(child))
         return keys
     return set()
+
+
+def _forbidden_keys(value: Any) -> list[str]:
+    forbidden = {field.lower() for field in FORBIDDEN_EXPORT_FIELDS}
+    return sorted(key for key in _iter_keys(value) if key.lower() in forbidden)
 
 
 def _as_items(raw: Any) -> list[dict[str, Any]]:
@@ -152,7 +160,121 @@ def _detect_json_format(raw: Any) -> str:
     return "zotero_metadata_json"
 
 
+def _find_bibtex_body_end(text: str, start: int, opener: str) -> int:
+    closer = "}" if opener == "{" else ")"
+    depth = 1
+    in_quote = False
+    escaped = False
+    for index in range(start + 1, len(text)):
+        char = text[index]
+        if escaped:
+            escaped = False
+            continue
+        if char == "\\":
+            escaped = True
+            continue
+        if char == '"':
+            in_quote = not in_quote
+            continue
+        if in_quote:
+            continue
+        if char == opener:
+            depth += 1
+        elif char == closer:
+            depth -= 1
+            if depth == 0:
+                return index
+    return -1
+
+
+def _split_bibtex_top_level(text: str) -> list[str]:
+    parts: list[str] = []
+    start = 0
+    depth = 0
+    in_quote = False
+    escaped = False
+    for index, char in enumerate(text):
+        if escaped:
+            escaped = False
+            continue
+        if char == "\\":
+            escaped = True
+            continue
+        if char == '"':
+            in_quote = not in_quote
+            continue
+        if in_quote:
+            continue
+        if char in "{(":
+            depth += 1
+        elif char in "})" and depth > 0:
+            depth -= 1
+        elif char == "," and depth == 0:
+            parts.append(text[start:index].strip())
+            start = index + 1
+    tail = text[start:].strip()
+    if tail:
+        parts.append(tail)
+    return parts
+
+
+def _strip_bibtex_value(value: str) -> str:
+    stripped = value.strip()
+    while len(stripped) >= 2 and (
+        (stripped[0] == "{" and stripped[-1] == "}")
+        or (stripped[0] == '"' and stripped[-1] == '"')
+    ):
+        stripped = stripped[1:-1].strip()
+    return re.sub(r"\s+", " ", stripped)
+
+
+def _parse_bibtex_entries(text: str) -> list[dict[str, Any]]:
+    entries: list[dict[str, Any]] = []
+    index = 0
+    while index < len(text):
+        at_index = text.find("@", index)
+        if at_index < 0:
+            break
+        open_index = min(
+            (
+                position
+                for position in (text.find("{", at_index), text.find("(", at_index))
+                if position >= 0
+            ),
+            default=-1,
+        )
+        if open_index < 0:
+            break
+        entry_type = text[at_index + 1 : open_index].strip().lower()
+        end_index = _find_bibtex_body_end(text, open_index, text[open_index])
+        if end_index < 0:
+            return []
+        body = text[open_index + 1 : end_index]
+        parts = _split_bibtex_top_level(body)
+        if not parts:
+            index = end_index + 1
+            continue
+        entry_key = parts[0].strip()
+        fields: dict[str, Any] = {
+            "item_key": entry_key,
+            "citation_key": entry_key,
+            "item_type": entry_type,
+        }
+        for field in parts[1:]:
+            if "=" not in field:
+                continue
+            name, value = field.split("=", 1)
+            field_name = name.strip().lower()
+            fields[field_name] = _strip_bibtex_value(value)
+        if fields:
+            entries.append(fields)
+        index = end_index + 1
+    return entries
+
+
 def _creator_names(creators: Any) -> list[str]:
+    if isinstance(creators, str):
+        return [name.strip() for name in re.split(r"\s+and\s+", creators) if name.strip()]
     if not isinstance(creators, list):
         return []
     names: list[str] = []
@@ -200,19 +322,21 @@ def _normalize_item(item: dict[str, Any]) -> dict[str, Any]:
         "item_key": item.get("item_key") or item.get("key") or item.get("itemKey") or item.get("id"),
         "item_type": item.get("item_type") or item.get("itemType") or item.get("type"),
         "title": item.get("title"),
-        "creators": _creator_names(item.get("creators") or item.get("authors")),
+        "creators": _creator_names(item.get("creators") or item.get("authors") or item.get("author")),
         "year": year,
         "date": item.get("date"),
         "publication_title": (
             item.get("publicationTitle")
             or item.get("publication_title")
             or item.get("container-title")
+            or item.get("journal")
+            or item.get("booktitle")
         ),
         "publisher": item.get("publisher"),
         "doi": item.get("DOI") or item.get("doi"),
         "isbn": item.get("ISBN") or item.get("isbn"),
         "url": item.get("url") or item.get("URL"),
-        "tags": item.get("tags"),
+        "tags": item.get("tags") or item.get("keywords"),
         "collections": item.get("collections"),
         "citation_key": item.get("citation_key") or item.get("citekey") or item.get("citationKey"),
     }
@@ -304,15 +428,27 @@ def build_real_zotero_metadata_pilot_report(
         raw = json.loads(export_text)
     except json.JSONDecodeError:
         metadata_format = _detect_text_format(export, export_text)
-        return {
-            **base,
-            "connection": {
-                **base["connection"],
-                "metadata_format_detected": metadata_format,
-            },
-            **_connection_required(f"unsupported_metadata_format:{metadata_format}"),
-        }
-    metadata_format = _detect_json_format(raw)
+        if metadata_format != "bibtex":
+            return {
+                **base,
+                "connection": {
+                    **base["connection"],
+                    "metadata_format_detected": metadata_format,
+                },
+                **_connection_required(f"unsupported_metadata_format:{metadata_format}"),
+            }
+        raw = _parse_bibtex_entries(export_text)
+        if not raw:
+            return {
+                **base,
+                "connection": {
+                    **base["connection"],
+                    "metadata_format_detected": metadata_format,
+                },
+                **_connection_required("malformed_or_empty_bibtex_export"),
+            }
+    else:
+        metadata_format = _detect_json_format(raw)
     if metadata_format in UNSUPPORTED_METADATA_FORMATS:
         return {
             **base,
@@ -322,7 +458,7 @@ def build_real_zotero_metadata_pilot_report(
             },
             **_connection_required(f"unsupported_metadata_format:{metadata_format}"),
         }
-    forbidden = sorted(FORBIDDEN_EXPORT_FIELDS.intersection(_iter_keys(raw)))
+    forbidden = _forbidden_keys(raw)
     if forbidden:
         return {
             **base,

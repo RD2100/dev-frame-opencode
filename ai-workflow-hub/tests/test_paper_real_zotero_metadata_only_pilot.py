@@ -226,12 +226,74 @@ def test_zotero_api_json_items_export_is_supported(tmp_path):
     assert "Nested API Metadata Only" not in json.dumps(report, ensure_ascii=False)
 
 
-def test_bibtex_export_is_detected_but_not_parsed_without_parser_support(tmp_path):
+def test_bibtex_export_is_supported_without_raw_metadata_dump(tmp_path):
     decision_path = tmp_path / "decision.json"
     export_path = tmp_path / "zotero-export.bib"
     write_decision(decision_path)
     export_path.write_text(
-        "@article{doe2026,title={BibTeX Metadata Export}}",
+        """
+        @article{doe2026,
+          title={BibTeX Metadata Export},
+          author={Ada Lovelace and Grace Hopper},
+          year={2026},
+          journal={Metadata Journal},
+          doi={10.0000/bibtex},
+          url={https://example.test/bibtex},
+          keywords={metadata-only, pilot}
+        }
+        """,
+        encoding="utf-8",
+    )
+
+    report = build_real_zotero_metadata_pilot_report(
+        authorization_decision_path=decision_path,
+        source_mode="export_file",
+        export_path=export_path,
+        generated_at="2026-06-15T00:00:00+00:00",
+    )
+
+    jsonschema.validate(instance=report, schema=load_schema())
+    assert report["pilot_status"] == "PASS_METADATA_ONLY"
+    assert report["connection"]["metadata_format_detected"] == "bibtex"
+    assert report["metadata_summary"]["item_count"] == 1
+    assert "BibTeX Metadata Export" not in json.dumps(report, ensure_ascii=False)
+
+
+def test_bibtex_export_with_forbidden_fields_is_blocked(tmp_path):
+    decision_path = tmp_path / "decision.json"
+    export_path = tmp_path / "unsafe-zotero-export.bib"
+    write_decision(decision_path)
+    export_path.write_text(
+        """
+        @article{unsafe2026,
+          title={Unsafe BibTeX Metadata Export},
+          file={C:/Users/RD/Zotero/storage/PRIVATE/file.pdf},
+          abstract={Private abstract text},
+          note={Private note text}
+        }
+        """,
+        encoding="utf-8",
+    )
+
+    report = build_real_zotero_metadata_pilot_report(
+        authorization_decision_path=decision_path,
+        source_mode="export_file",
+        export_path=export_path,
+        generated_at="2026-06-15T00:00:00+00:00",
+    )
+
+    jsonschema.validate(instance=report, schema=load_schema())
+    assert report["pilot_status"] == "BLOCKED"
+    assert report["connection"]["metadata_format_detected"] == "bibtex"
+    assert {"abstract", "file", "note"}.issubset(set(report["forbidden_fields"]))
+
+
+def test_malformed_bibtex_export_is_connection_required(tmp_path):
+    decision_path = tmp_path / "decision.json"
+    export_path = tmp_path / "malformed-zotero-export.bib"
+    write_decision(decision_path)
+    export_path.write_text(
+        "@article{broken,title={Malformed BibTeX Metadata Export}",
         encoding="utf-8",
     )
 
@@ -245,7 +307,7 @@ def test_bibtex_export_is_detected_but_not_parsed_without_parser_support(tmp_pat
     jsonschema.validate(instance=report, schema=load_schema())
     assert report["pilot_status"] == "ZOTERO_METADATA_CONNECTION_REQUIRED"
     assert report["connection"]["metadata_format_detected"] == "bibtex"
-    assert report["reasons"] == ["unsupported_metadata_format:bibtex"]
+    assert report["reasons"] == ["malformed_or_empty_bibtex_export"]
 
 
 def test_rdf_export_is_detected_but_not_parsed_without_parser_support(tmp_path):
@@ -306,6 +368,7 @@ def test_export_with_zotero_storage_or_note_fields_is_blocked(tmp_path):
                     "localLibraryPath": "C:/Users/RD/Zotero/storage/PRIVATE/file.pdf",
                     "abstractNote": "Private abstract text",
                     "itemURI": "zotero://select/items/PRIVATE",
+                    "attachmentpath": "C:/Users/RD/Zotero/storage/PRIVATE/other.pdf",
                 }
             ]
         ),
@@ -322,7 +385,7 @@ def test_export_with_zotero_storage_or_note_fields_is_blocked(tmp_path):
     jsonschema.validate(instance=report, schema=load_schema())
     assert report["pilot_status"] == "BLOCKED"
     assert report["connection"]["metadata_format_detected"] == "zotero_api_json"
-    assert {"abstractNote", "itemURI", "localLibraryPath"}.issubset(
+    assert {"abstractNote", "attachmentpath", "itemURI", "localLibraryPath"}.issubset(
         set(report["forbidden_fields"])
     )
 
