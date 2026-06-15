@@ -2899,6 +2899,12 @@ _PAPER_BUSINESS_EVIDENCE_MATRIX = [
         ],
         "validation_kind": "mock_transport_or_fixture",
     },
+    {
+        "capability": "real_pilot_local_dry_run",
+        "command": "paper real-pilot-dry-run",
+        "evidence": ["tests/test_paper_real_pilot_local_dry_run.py"],
+        "validation_kind": "synthetic_offline",
+    },
 ]
 
 _PAPER_BUSINESS_SD07_GATE = {
@@ -2923,6 +2929,16 @@ _PAPER_MVP_STATUS = {
     "human_authorization_required_for_private_sources": True,
 }
 
+_PAPER_REAL_PILOT_PROGRESS = {
+    "offline_mvp_candidate_ready": True,
+    "real_pilot_authorization_gate_ready": True,
+    "local_real_pilot_dry_run_ready": True,
+    "real_private_source_access_blocked": True,
+    "live_writelab_blocked": True,
+    "final_acceptance_not_claimed": True,
+    "agent_acceptance_rule_required_before_real_pilot": True,
+}
+
 def _build_paper_business_validation_report(
     generated_at: str | None = None,
 ) -> dict[str, Any]:
@@ -2935,6 +2951,7 @@ def _build_paper_business_validation_report(
         "candidate_status": "BUSINESS_CAPABILITY_VALIDATION_CANDIDATE",
         "generated_at": generated,
         "sd07_governance_gate": dict(_PAPER_BUSINESS_SD07_GATE),
+        "real_pilot_progress": dict(_PAPER_REAL_PILOT_PROGRESS),
         **_PAPER_MVP_STATUS,
         "command_chain": list(_PAPER_BUSINESS_COMMAND_CHAIN),
         "evidence_matrix": list(_PAPER_BUSINESS_EVIDENCE_MATRIX),
@@ -2992,6 +3009,41 @@ def paper_business_validate(
     """Emit a synthetic/offline paper business validation JSON report."""
     init_env()
     report = _build_paper_business_validation_report()
+    if output is not None:
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text(
+            json.dumps(report, indent=2, ensure_ascii=False),
+            encoding="utf-8",
+        )
+    _emit_json(report)
+
+@paper_app.command("real-pilot-dry-run")
+def paper_real_pilot_dry_run(
+    scenario: str = typer.Option(
+        "metadata-only-pass",
+        "--scenario",
+        help=(
+            "Local fixture scenario: metadata-only-pass, missing-authorization, "
+            "live-writelab-blocked, private-rag-blocked-without-manifest, "
+            "unverified-citation, final-acceptance-blocked"
+        ),
+    ),
+    output: Optional[Path] = typer.Option(
+        None, "--output", "-o", help="Optional path to write JSON report",
+    ),
+):
+    """Emit a local-only real pilot dry-run gate report."""
+    init_env()
+    from ai_workflow_hub.context_layer.adapters.paper_real_pilot_gate import (
+        build_local_dry_run_report,
+    )
+
+    try:
+        report = build_local_dry_run_report(scenario=scenario)
+    except ValueError as e:
+        console.print(f"[red]Invalid scenario: {e}[/red]")
+        raise typer.Exit(1)
+
     if output is not None:
         output.parent.mkdir(parents=True, exist_ok=True)
         output.write_text(

@@ -31,6 +31,16 @@ Offline MVP candidate fields included in the report:
 - `privacy_boundary_status = "private_sources_blocked_without_authorization"`
 - `human_authorization_required_for_private_sources = true`
 
+Real pilot progress fields included in the report:
+
+- `real_pilot_progress.offline_mvp_candidate_ready = true`
+- `real_pilot_progress.real_pilot_authorization_gate_ready = true`
+- `real_pilot_progress.local_real_pilot_dry_run_ready = true`
+- `real_pilot_progress.real_private_source_access_blocked = true`
+- `real_pilot_progress.live_writelab_blocked = true`
+- `real_pilot_progress.final_acceptance_not_claimed = true`
+- `real_pilot_progress.agent_acceptance_rule_required_before_real_pilot = true`
+
 ## Scope
 
 Validated with synthetic/offline/mock inputs:
@@ -81,6 +91,7 @@ Out of scope for this phase:
 | Paper graph offline mode | `tests/test_paper_graph.py` |
 | WriteLab adapter offline fixtures | `tests/test_writelab_adapter.py` |
 | WriteLab client mock transport and authorization | `tests/test_writelab_client.py` |
+| Local real pilot dry-run gate | `tests/test_paper_real_pilot_local_dry_run.py` |
 
 ## Business Acceptance Boundaries
 

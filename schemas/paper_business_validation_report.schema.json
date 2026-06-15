@@ -10,6 +10,7 @@
     "candidate_status",
     "generated_at",
     "sd07_governance_gate",
+    "real_pilot_progress",
     "paper_capability_map_status",
     "citation_integrity_gate_status",
     "zotero_metadata_adapter_status",
@@ -89,6 +90,31 @@
           "const": true
         },
         "dedicated_pilot_taskspec_required_for_live_writelab": {
+          "type": "boolean",
+          "const": true
+        }
+      }
+    },
+    "real_pilot_progress": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "offline_mvp_candidate_ready",
+        "real_pilot_authorization_gate_ready",
+        "local_real_pilot_dry_run_ready",
+        "real_private_source_access_blocked",
+        "live_writelab_blocked",
+        "final_acceptance_not_claimed",
+        "agent_acceptance_rule_required_before_real_pilot"
+      ],
+      "properties": {
+        "offline_mvp_candidate_ready": {"type": "boolean", "const": true},
+        "real_pilot_authorization_gate_ready": {"type": "boolean", "const": true},
+        "local_real_pilot_dry_run_ready": {"type": "boolean", "const": true},
+        "real_private_source_access_blocked": {"type": "boolean", "const": true},
+        "live_writelab_blocked": {"type": "boolean", "const": true},
+        "final_acceptance_not_claimed": {"type": "boolean", "const": true},
+        "agent_acceptance_rule_required_before_real_pilot": {
           "type": "boolean",
           "const": true
         }

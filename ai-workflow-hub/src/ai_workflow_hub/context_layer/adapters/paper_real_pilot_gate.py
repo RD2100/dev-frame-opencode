@@ -63,10 +63,15 @@ BLOCKED = "BLOCKED"
 PASS = "PASS"
 HUMAN_REQUIRED = "HUMAN_REQUIRED"
 NEEDS_SOURCE_VERIFICATION = "NEEDS_VERIFICATION"
+PASS_LOCAL_DRY_RUN = "PASS_LOCAL_DRY_RUN"
 
 
 def _utc_now() -> datetime:
     return datetime.now(timezone.utc)
+
+
+def _utc_now_text() -> str:
+    return _utc_now().isoformat()
 
 
 def _parse_datetime(value: Any) -> datetime | None:
@@ -363,3 +368,196 @@ def evaluate_real_pilot_request(request: dict[str, Any]) -> dict[str, Any]:
         reasons=[],
         authorization_id=str(auth.get("authorization_id", "")),
     )
+
+
+def build_fixture_runtime_authorization(**overrides: Any) -> dict[str, Any]:
+    """Build a synthetic metadata-only RuntimeAuthorization fixture."""
+    authorization = {
+        "authorization_id": "fixture-auth-real-pilot-dry-run-a1",
+        "task_id": "PAPER_REAL_PILOT_LOCAL_DRY_RUN_WIRING_A1",
+        "project_id": "dev-frame-opencode",
+        "workflow_type": "paper",
+        "authorized_by": "fixture-module-gpt-reviewer",
+        "created_at": "2026-06-15T00:00:00+00:00",
+        "expires_at": "2026-06-16T00:00:00+00:00",
+        "allowed_sources": ["zotero_metadata", "rag_private_source"],
+        "allowed_repo_paths": ["ai-workflow-hub/docs/paper"],
+        "allowed_operations": ["real_zotero_metadata", "private_rag_retrieval"],
+        "sensitive_fields": sorted(SENSITIVE_FIELDS),
+        "redaction_policy_ref": "fixture-redaction-policy-a1",
+        "human_gate_ref": "fixture-human-gate-a1",
+        "evidence_manifest_ref": "fixture-evidence-manifest-a1",
+        "external_runtime_allowed": False,
+        "live_writelab_allowed": False,
+        "real_zotero_allowed": True,
+        "real_obsidian_allowed": False,
+        "real_pdf_allowed": False,
+        "real_paper_excerpt_allowed": False,
+        "preflight_status": "pass",
+        "revocation_status": "active",
+        "notes": "Fixture authorization for local dry-run only; no real resource access.",
+    }
+    authorization.update(overrides)
+    return authorization
+
+
+def build_fixture_redaction_policy(**overrides: Any) -> dict[str, Any]:
+    """Build a redaction policy fixture that blocks sensitive fields by default."""
+    policy = {
+        "policy_id": "fixture-redaction-policy-a1",
+        "sensitive_fields_blocked_by_default": True,
+        "sensitive_fields": sorted(SENSITIVE_FIELDS),
+        "redacted_excerpt_requires_runtime_authorization": True,
+        "private_full_text_status": "human_required",
+    }
+    policy.update(overrides)
+    return policy
+
+
+def build_fixture_evidence_manifest(**overrides: Any) -> dict[str, Any]:
+    """Build a synthetic EvidenceManifest fixture for local dry-run review."""
+    manifest = {
+        "manifest_id": "fixture-evidence-manifest-a1",
+        "task_id": "PAPER_REAL_PILOT_LOCAL_DRY_RUN_WIRING_A1",
+        "runtime_authorization_ref": "fixture-auth-real-pilot-dry-run-a1",
+        "source_records": [
+            {
+                "source_id": "fixture:zotero:item:ABC123",
+                "source_type": "zotero_metadata",
+                "source_level": VERIFIED_SOURCE,
+                "privacy_level": "metadata_only",
+                "path_or_citation_key": "fixture2026metadata",
+                "retrieved_at": "2026-06-15T00:00:00+00:00",
+                "stale_status": "fresh",
+                "hash_or_metadata_fingerprint": "sha256:fixture-metadata",
+            }
+        ],
+        "retrieval_records": [
+            {
+                "retrieval_id": "fixture-retrieval-a1",
+                "source_id": "fixture:zotero:item:ABC123",
+                "source_level": VERIFIED_SOURCE,
+                "privacy_level": "metadata_only",
+            }
+        ],
+        "redaction_records": [
+            {"field": "paragraph_text", "action": "blocked", "status": "pass"},
+            {"field": "full_text", "action": "blocked", "status": "pass"},
+            {"field": "private_note_raw", "action": "blocked", "status": "pass"},
+            {"field": "pdf_text", "action": "blocked", "status": "pass"},
+            {"field": "matched_text", "action": "blocked", "status": "pass"},
+            {"field": "text_span", "action": "blocked", "status": "pass"},
+            {"field": "writelab_token", "action": "blocked", "status": "pass"},
+        ],
+        "commands_run": ["aihub paper real-pilot-dry-run"],
+        "tests_run": ["tests/test_paper_real_pilot_local_dry_run.py"],
+        "artifacts_generated": ["paper-real-pilot-local-dry-run.json"],
+        "raw_sensitive_fields_absent": True,
+        "contains_real_private_content": False,
+        "contains_live_writelab_payload": False,
+        "reviewer_required": True,
+    }
+    manifest.update(overrides)
+    return manifest
+
+
+def _fixture_request_for_scenario(scenario: str) -> dict[str, Any]:
+    authorization = build_fixture_runtime_authorization()
+    redaction_policy = build_fixture_redaction_policy()
+    evidence_manifest = build_fixture_evidence_manifest()
+    request: dict[str, Any] = {
+        "task_id": "PAPER_REAL_PILOT_LOCAL_DRY_RUN_WIRING_A1",
+        "project_id": "dev-frame-opencode",
+        "operation": "real_zotero_metadata",
+        "source": "zotero_metadata",
+        "repo_path": "ai-workflow-hub/docs/paper/PAPER_REAL_PILOT_AUTHORIZATION_GATE.md",
+        "runtime_authorization": authorization,
+        "redaction_policy": redaction_policy,
+        "evidence_manifest": evidence_manifest,
+        "real_zotero_requested": True,
+    }
+
+    if scenario == "missing-authorization":
+        request["runtime_authorization"] = None
+    elif scenario == "live-writelab-blocked":
+        request.update(
+            {
+                "operation": "live_writelab",
+                "source": "writelab_live",
+                "live_writelab_requested": True,
+                "runtime_authorization": build_fixture_runtime_authorization(
+                    allowed_sources=["writelab_live"],
+                    allowed_operations=["live_writelab"],
+                    real_zotero_allowed=False,
+                ),
+                "real_zotero_requested": False,
+            }
+        )
+    elif scenario == "private-rag-blocked-without-manifest":
+        request.update(
+            {
+                "operation": "private_rag_retrieval",
+                "source": "rag_private_source",
+                "rag_private_source_requested": True,
+                "evidence_manifest": None,
+                "real_zotero_requested": False,
+            }
+        )
+    elif scenario == "unverified-citation":
+        request.update({"citation_source_level": USER_NOTE_LEAD, "real_zotero_requested": False})
+    elif scenario == "final-acceptance-blocked":
+        request.update({"final_acceptance_requested": True, "real_zotero_requested": False})
+    elif scenario != "metadata-only-pass":
+        raise ValueError(f"unknown local dry-run scenario: {scenario}")
+
+    return request
+
+
+def build_local_dry_run_report(
+    *,
+    scenario: str = "metadata-only-pass",
+    generated_at: str | None = None,
+) -> dict[str, Any]:
+    """Build a local-only real-pilot dry-run report."""
+    request = _fixture_request_for_scenario(scenario)
+    gate_result = evaluate_real_pilot_request(request)
+    dry_run_status = PASS_LOCAL_DRY_RUN if gate_result["status"] == PASS else gate_result["status"]
+    return {
+        "profile": "paper_real_pilot_local_dry_run",
+        "schema_version": "1.0",
+        "validation_mode": "local_fixture_only",
+        "scenario": scenario,
+        "generated_at": generated_at or _utc_now_text(),
+        "dry_run_status": dry_run_status,
+        "gate_result": gate_result,
+        "runtime_authorization": request.get("runtime_authorization"),
+        "redaction_policy": request.get("redaction_policy"),
+        "evidence_manifest": request.get("evidence_manifest"),
+        "privacy_boundary": {
+            "real_zotero_accessed": False,
+            "real_obsidian_accessed": False,
+            "real_pdf_accessed": False,
+            "real_paper_content_read": False,
+            "live_writelab_called": False,
+            "raw_sensitive_fields_absent": True,
+            "contains_live_writelab_payload": False,
+        },
+        "final_acceptance_boundary": {
+            "final_acceptance_claimed": False,
+            "local_dry_run_is_final_acceptance": False,
+            "real_pilot_ready": False,
+        },
+        "agent_acceptance_rule_required_before_real_pilot": True,
+        "schema_interface_dependency": {
+            "local_contract_ready": True,
+            "cross_module_sync_required_before_real_pilot": True,
+            "cross_module_blocker_for_local_dry_run": False,
+        },
+        "known_gaps": [
+            "No real Zotero private library access.",
+            "No real Obsidian vault scan.",
+            "No real PDF or paper full text read.",
+            "No live WriteLab call.",
+            "Local fixture authorization cannot be used for real resources.",
+        ],
+    }

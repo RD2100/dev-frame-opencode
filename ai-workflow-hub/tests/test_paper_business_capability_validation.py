@@ -126,6 +126,14 @@ def test_business_validation_report_matches_machine_schema():
     assert gate["live_writelab_status"] == "blocked_until_dedicated_pilot_taskspec"
     assert gate["fresh_runtime_authorization_required"] is True
     assert gate["dedicated_pilot_taskspec_required_for_live_writelab"] is True
+    progress = report["real_pilot_progress"]
+    assert progress["offline_mvp_candidate_ready"] is True
+    assert progress["real_pilot_authorization_gate_ready"] is True
+    assert progress["local_real_pilot_dry_run_ready"] is True
+    assert progress["real_private_source_access_blocked"] is True
+    assert progress["live_writelab_blocked"] is True
+    assert progress["final_acceptance_not_claimed"] is True
+    assert progress["agent_acceptance_rule_required_before_real_pilot"] is True
     assert report["paper_capability_map_status"] == "candidate_ready"
     assert report["citation_integrity_gate_status"] == "candidate_ready"
     assert report["zotero_metadata_adapter_status"] == "fixture_only_candidate"
@@ -196,6 +204,7 @@ def test_business_validation_cli_emits_schema_valid_json():
     assert any("Real Zotero" in gap for gap in report["known_gaps"])
     assert report["sd07_governance_gate"]["gate_id"] == "SD-07"
     assert report["sd07_governance_gate"]["candidate_evidence_only"] is True
+    assert report["real_pilot_progress"]["local_real_pilot_dry_run_ready"] is True
 
 
 def test_business_validation_cli_can_write_artifact(tmp_path):

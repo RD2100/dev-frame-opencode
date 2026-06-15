@@ -108,7 +108,25 @@ $env:PYTHONPATH='src'
 python -m pytest tests\test_paper_runtime_authorization_gate.py -q
 python -m pytest tests\test_paper_evidence_manifest.py -q
 python -m pytest tests\test_paper_real_pilot_blocking.py -q
+python -m pytest tests\test_paper_real_pilot_local_dry_run.py -q
 ```
+
+Local dry-run CLI:
+
+```powershell
+$env:PYTHONPATH='src'
+python -m ai_workflow_hub.cli paper real-pilot-dry-run `
+  --output paper-real-pilot-local-dry-run.json
+```
+
+Supported fixture scenarios:
+
+- `metadata-only-pass`
+- `missing-authorization`
+- `live-writelab-blocked`
+- `private-rag-blocked-without-manifest`
+- `unverified-citation`
+- `final-acceptance-blocked`
 
 Existing offline paper boundaries should also remain green:
 
@@ -131,3 +149,16 @@ This gate does not mean:
 - live WriteLab is callable
 - real paper pilot has started
 - final governance acceptance has been reached
+
+## Agent-Acceptance Rule Request
+
+Before any real pilot, agent-acceptance should enforce matching rules for:
+
+- RuntimeAuthorization required for private source access.
+- EvidenceManifest required for real pilot.
+- Redaction policy required.
+- Expired, revoked, or missing human gate fails closed.
+- Synthetic/offline/local dry-run evidence cannot be final acceptance.
+- Obsidian notes cannot be `VERIFIED_SOURCE`.
+- Citation claims require `VERIFIED_SOURCE`.
+- Raw sensitive fields must be absent or redacted.
