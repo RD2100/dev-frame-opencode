@@ -106,6 +106,7 @@
         "agent_acceptance_paper_real_pilot_rules_ready",
         "local_only_dry_run_after_agent_acceptance_ready",
         "runtime_authorization_request_ready",
+        "human_runtime_authorization_decision_ready",
         "real_private_source_access_blocked",
         "live_writelab_blocked",
         "final_acceptance_not_claimed",
@@ -125,6 +126,10 @@
           "const": true
         },
         "runtime_authorization_request_ready": {
+          "type": "boolean",
+          "const": true
+        },
+        "human_runtime_authorization_decision_ready": {
           "type": "boolean",
           "const": true
         },

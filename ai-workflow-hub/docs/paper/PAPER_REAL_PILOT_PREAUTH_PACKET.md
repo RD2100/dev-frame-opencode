@@ -21,10 +21,20 @@ python -m ai_workflow_hub.cli paper real-pilot-authorization-request `
   --output paper-real-pilot-runtime-authorization-request.json
 ```
 
+Human RuntimeAuthorization decision CLI:
+
+```powershell
+$env:PYTHONPATH='src'
+python -m ai_workflow_hub.cli paper real-pilot-authorize-metadata `
+  --authorized-by user_chat_authorization `
+  --output paper-real-pilot-human-runtime-authorization-decision.json
+```
+
 Schema:
 
 - `schemas/paper_real_pilot_preauth_packet.schema.json`
 - `schemas/paper_real_pilot_runtime_authorization_request.schema.json`
+- `schemas/paper_real_pilot_human_runtime_authorization_decision.schema.json`
 
 ## Packet Purpose
 
@@ -60,6 +70,25 @@ The request is not an authorization. It keeps:
 - `real_pdf_allowed = false`
 - `real_paper_excerpt_allowed = false`
 - `live_writelab_allowed = false`
+
+When the human decision CLI is used, it grants only:
+
+- `decision_status = "APPROVED_METADATA_ONLY_ZOTERO_PILOT"`
+- `runtime_authorization.task_id = "PAPER_REAL_ZOTERO_METADATA_ONLY_PILOT_A1"`
+- `runtime_authorization.allowed_sources = ["zotero_metadata"]`
+- `runtime_authorization.allowed_operations = ["real_zotero_metadata"]`
+- `runtime_authorization.real_zotero_allowed = true`
+- `runtime_authorization.live_resource_access_permitted = true`
+
+It still keeps all non-Zotero resources blocked and does not start the pilot:
+
+- `real_pilot_execution_started = false`
+- `final_acceptance_claimed = false`
+- `runtime_authorization.real_obsidian_allowed = false`
+- `runtime_authorization.real_pdf_allowed = false`
+- `runtime_authorization.real_paper_excerpt_allowed = false`
+- `runtime_authorization.live_writelab_allowed = false`
+- `runtime_authorization.external_runtime_allowed = false`
 
 ## Pilot Scenario Matrix
 
@@ -112,3 +141,4 @@ The packet does not mean:
 - live WriteLab is ready
 - final governance acceptance is reached
 - a RuntimeAuthorization request has been approved
+- a RuntimeAuthorization decision has executed the real pilot

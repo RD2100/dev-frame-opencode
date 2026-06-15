@@ -40,6 +40,7 @@ Real pilot progress fields included in the report:
 - `real_pilot_progress.agent_acceptance_paper_real_pilot_rules_ready = true`
 - `real_pilot_progress.local_only_dry_run_after_agent_acceptance_ready = true`
 - `real_pilot_progress.runtime_authorization_request_ready = true`
+- `real_pilot_progress.human_runtime_authorization_decision_ready = true`
 - `real_pilot_progress.real_private_source_access_blocked = true`
 - `real_pilot_progress.live_writelab_blocked = true`
 - `real_pilot_progress.final_acceptance_not_claimed = true`
@@ -97,6 +98,7 @@ Out of scope for this phase:
 | Local real pilot dry-run gate | `tests/test_paper_real_pilot_local_dry_run.py` |
 | Real pilot preauthorization packet | `tests/test_paper_real_pilot_preauth_packet.py` |
 | RuntimeAuthorization request packet | `tests/test_paper_real_pilot_authorization_request.py` |
+| Human RuntimeAuthorization decision packet | `tests/test_paper_real_pilot_authorization_request.py` |
 | Agent-acceptance paper real pilot rules dependency | `real_pilot_progress.agent_acceptance_paper_real_pilot_rules_ready = true` |
 
 ## Business Acceptance Boundaries
@@ -120,6 +122,9 @@ separately satisfied:
   authorize real Zotero, Obsidian, PDF, private RAG, or live WriteLab access.
 - A RuntimeAuthorization request packet is not a RuntimeAuthorization grant; it
   remains `RUNTIME_AUTHORIZATION_REQUIRED` until a human gate approves it.
+- A RuntimeAuthorization decision packet may approve Zotero metadata-only access
+  without executing the real pilot or authorizing attachments, PDFs, full text,
+  Obsidian, private RAG, redacted excerpts, or live WriteLab.
 
 `human_required`, `blocked`, `failed`, `completed`, and
 `accepted_with_limitation` are not final acceptance.

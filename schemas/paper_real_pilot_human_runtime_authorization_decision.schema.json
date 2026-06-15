@@ -1,0 +1,146 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Paper Real Pilot Human RuntimeAuthorization Decision",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "profile",
+    "schema_version",
+    "decision_id",
+    "task_id",
+    "project_id",
+    "workflow_type",
+    "created_at",
+    "decision_status",
+    "authorization_granted",
+    "approved_pilot_stage",
+    "approved_sources",
+    "approved_operations",
+    "approved_repo_paths",
+    "runtime_authorization",
+    "human_gate_ref",
+    "reviewer_verdict_ref",
+    "evidence_manifest_ref",
+    "expires_at",
+    "revocation_status",
+    "redaction_policy_ref",
+    "agent_acceptance_rules",
+    "real_pilot_execution_started",
+    "final_acceptance_claimed",
+    "non_approved_resources"
+  ],
+  "properties": {
+    "profile": {
+      "type": "string",
+      "const": "paper_real_pilot_human_runtime_authorization_decision"
+    },
+    "schema_version": {"type": "string", "const": "1.0"},
+    "decision_id": {"type": "string", "minLength": 1},
+    "task_id": {
+      "type": "string",
+      "const": "PAPER_REAL_PILOT_HUMAN_RUNTIME_AUTHORIZATION_DECISION_A1"
+    },
+    "project_id": {"type": "string", "const": "dev-frame-opencode"},
+    "workflow_type": {"type": "string", "const": "paper"},
+    "created_at": {"type": "string", "minLength": 1},
+    "decision_status": {
+      "type": "string",
+      "const": "APPROVED_METADATA_ONLY_ZOTERO_PILOT"
+    },
+    "authorization_granted": {"type": "boolean", "const": true},
+    "approved_pilot_stage": {"type": "string", "const": "zotero_metadata_only"},
+    "approved_sources": {
+      "type": "array",
+      "prefixItems": [{"type": "string", "const": "zotero_metadata"}],
+      "minItems": 1,
+      "maxItems": 1
+    },
+    "approved_operations": {
+      "type": "array",
+      "prefixItems": [{"type": "string", "const": "real_zotero_metadata"}],
+      "minItems": 1,
+      "maxItems": 1
+    },
+    "approved_repo_paths": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+    "runtime_authorization": {
+      "type": "object",
+      "required": [
+        "authorization_id",
+        "task_id",
+        "authorization_kind",
+        "resource_binding",
+        "allowed_sources",
+        "allowed_operations",
+        "live_resource_access_permitted",
+        "real_zotero_allowed",
+        "real_obsidian_allowed",
+        "real_pdf_allowed",
+        "real_paper_excerpt_allowed",
+        "live_writelab_allowed",
+        "external_runtime_allowed",
+        "preflight_status",
+        "revocation_status"
+      ],
+      "properties": {
+        "task_id": {
+          "type": "string",
+          "const": "PAPER_REAL_ZOTERO_METADATA_ONLY_PILOT_A1"
+        },
+        "authorization_kind": {
+          "type": "string",
+          "const": "human_runtime_authorization"
+        },
+        "resource_binding": {"type": "string", "const": "live_resource"},
+        "allowed_sources": {
+          "type": "array",
+          "prefixItems": [{"type": "string", "const": "zotero_metadata"}],
+          "minItems": 1,
+          "maxItems": 1
+        },
+        "allowed_operations": {
+          "type": "array",
+          "prefixItems": [{"type": "string", "const": "real_zotero_metadata"}],
+          "minItems": 1,
+          "maxItems": 1
+        },
+        "live_resource_access_permitted": {"type": "boolean", "const": true},
+        "real_zotero_allowed": {"type": "boolean", "const": true},
+        "real_obsidian_allowed": {"type": "boolean", "const": false},
+        "real_pdf_allowed": {"type": "boolean", "const": false},
+        "real_paper_excerpt_allowed": {"type": "boolean", "const": false},
+        "live_writelab_allowed": {"type": "boolean", "const": false},
+        "external_runtime_allowed": {"type": "boolean", "const": false},
+        "preflight_status": {"type": "string", "const": "pass"},
+        "revocation_status": {"type": "string", "const": "active"}
+      }
+    },
+    "human_gate_ref": {"type": "string", "minLength": 1},
+    "reviewer_verdict_ref": {"type": "string", "minLength": 1},
+    "evidence_manifest_ref": {"type": "string", "minLength": 1},
+    "expires_at": {"type": "string", "minLength": 1},
+    "revocation_status": {"type": "string", "const": "active"},
+    "redaction_policy_ref": {"type": "string", "minLength": 1},
+    "agent_acceptance_rules": {"type": "object"},
+    "real_pilot_execution_started": {"type": "boolean", "const": false},
+    "final_acceptance_claimed": {"type": "boolean", "const": false},
+    "non_approved_resources": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "enum": [
+          "zotero_attachments",
+          "pdf_metadata",
+          "pdf_text",
+          "paper_full_text",
+          "obsidian_vault",
+          "private_rag",
+          "redacted_paper_excerpt",
+          "live_writelab",
+          "browser_cdp",
+          "cloud"
+        ]
+      }
+    }
+  }
+}

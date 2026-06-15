@@ -2943,6 +2943,7 @@ _PAPER_REAL_PILOT_PROGRESS = {
     "agent_acceptance_paper_real_pilot_rules_ready": True,
     "local_only_dry_run_after_agent_acceptance_ready": True,
     "runtime_authorization_request_ready": True,
+    "human_runtime_authorization_decision_ready": True,
     "real_private_source_access_blocked": True,
     "live_writelab_blocked": True,
     "final_acceptance_not_claimed": True,
@@ -3105,6 +3106,34 @@ def paper_real_pilot_authorization_request(
             encoding="utf-8",
         )
     _emit_json(request)
+
+@paper_app.command("real-pilot-authorize-metadata")
+def paper_real_pilot_authorize_metadata(
+    output: Optional[Path] = typer.Option(
+        None, "--output", "-o", help="Optional path to write JSON decision",
+    ),
+    authorized_by: str = typer.Option(
+        "user_chat_authorization",
+        "--authorized-by",
+        help="Human gate identifier for this metadata-only authorization",
+    ),
+):
+    """Emit a human RuntimeAuthorization decision for Zotero metadata only."""
+    init_env()
+    from ai_workflow_hub.context_layer.adapters.paper_real_pilot_authorization_request import (
+        build_human_runtime_authorization_decision,
+    )
+
+    decision = build_human_runtime_authorization_decision(
+        authorized_by=authorized_by,
+    )
+    if output is not None:
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text(
+            json.dumps(decision, indent=2, ensure_ascii=False),
+            encoding="utf-8",
+        )
+    _emit_json(decision)
 
 @paper_app.command("create")
 def paper_create(
