@@ -100,7 +100,10 @@ def test_export_file_metadata_only_pilot_passes_with_authorization(tmp_path):
         ensure_ascii=False,
     )
     assert report["privacy_boundary"]["pdf_read"] is False
+    assert report["evidence_manifest"]["metadata_format_detected"] == "zotero_api_json"
+    assert report["evidence_manifest"]["scope_limits"] == report["scope_limits"]
     assert report["evidence_manifest"]["raw_sensitive_fields_absent"] is True
+    assert report["evidence_manifest"]["final_acceptance_claimed"] is False
 
 
 def test_export_file_with_utf8_bom_is_supported(tmp_path):

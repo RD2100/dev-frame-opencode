@@ -676,6 +676,8 @@ def build_real_zotero_metadata_pilot_report(
             "manifest_id": "paper-real-zotero-metadata-only-pilot-evidence-a1",
             "task_id": "PAPER_REAL_ZOTERO_METADATA_ONLY_PILOT_A1",
             "runtime_authorization_ref": auth_result["authorization_id"],
+            "metadata_format_detected": metadata_format,
+            "scope_limits": scoped_base["scope_limits"],
             "source_records": [
                 {
                     "source_id": fingerprint,
@@ -703,6 +705,7 @@ def build_real_zotero_metadata_pilot_report(
             "raw_sensitive_fields_absent": True,
             "contains_real_private_content": False,
             "contains_live_writelab_payload": False,
+            "final_acceptance_claimed": False,
             "reviewer_required": True,
         },
     }

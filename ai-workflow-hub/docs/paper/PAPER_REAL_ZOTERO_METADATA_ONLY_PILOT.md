@@ -100,6 +100,9 @@ fingerprints, and redacted samples. Malformed or empty RIS returns
 
 The report contains counts, fingerprints, redacted samples, and an
 EvidenceManifest. It does not dump the user's full library into reports.
+The EvidenceManifest repeats `metadata_format_detected`, `scope_limits`, and
+`final_acceptance_claimed=false` so reviewers can check the boundary from the
+manifest without relying only on top-level report fields.
 
 Allowed metadata fields include:
 
