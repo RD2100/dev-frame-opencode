@@ -54,6 +54,12 @@ It explicitly records:
 - `live_resource_access_permitted = false`
 - `external_runtime_allowed = false`
 
+The `human_runtime_authorization_request_template` is a closed template shape,
+not a live grant. It must keep `live_resource_access_permitted = false` until a
+future scoped human RuntimeAuthorization is issued, and it cannot carry raw
+payload fields such as `paragraph_text`, `pdf_text`, attachment paths, or
+WriteLab payloads.
+
 The RuntimeAuthorization request narrows the first real pilot request to:
 
 - `requested_pilot_stage = "zotero_metadata_only"`

@@ -5,6 +5,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import jsonschema
+import pytest
 from typer.testing import CliRunner
 
 from ai_workflow_hub.cli import app
@@ -78,6 +79,26 @@ def test_preauth_packet_reviewer_verdict_template_is_constrained():
     assert "APPROVED_FOR_LIVE_WRITELAB_PILOT" in verdict_template["allowed_verdicts"]
     assert verdict_template["approved_sources"] == []
     assert verdict_template["approved_operations"] == []
+
+
+def test_preauth_human_authorization_template_is_closed_shape():
+    packet = build_preauth_packet()
+    schema = load_schema()
+    jsonschema.validate(instance=packet, schema=schema)
+
+    raw_payload = json.loads(json.dumps(packet))
+    raw_payload["human_runtime_authorization_request_template"]["paragraph_text"] = (
+        "Raw paper text must not be accepted in authorization templates"
+    )
+    with pytest.raises(jsonschema.ValidationError):
+        jsonschema.validate(instance=raw_payload, schema=schema)
+
+    premature_live_access = json.loads(json.dumps(packet))
+    premature_live_access["human_runtime_authorization_request_template"][
+        "live_resource_access_permitted"
+    ] = True
+    with pytest.raises(jsonschema.ValidationError):
+        jsonschema.validate(instance=premature_live_access, schema=schema)
 
 
 def test_preauth_cli_emits_schema_valid_json():
