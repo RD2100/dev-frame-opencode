@@ -10,6 +10,14 @@
     "candidate_status",
     "generated_at",
     "sd07_governance_gate",
+    "paper_capability_map_status",
+    "citation_integrity_gate_status",
+    "zotero_metadata_adapter_status",
+    "obsidian_note_adapter_status",
+    "rag_evidence_contract_status",
+    "writelab_diagnostic_boundary_status",
+    "privacy_boundary_status",
+    "human_authorization_required_for_private_sources",
     "command_chain",
     "evidence_matrix",
     "privacy_boundary",
@@ -85,6 +93,38 @@
           "const": true
         }
       }
+    },
+    "paper_capability_map_status": {
+      "type": "string",
+      "const": "candidate_ready"
+    },
+    "citation_integrity_gate_status": {
+      "type": "string",
+      "const": "candidate_ready"
+    },
+    "zotero_metadata_adapter_status": {
+      "type": "string",
+      "const": "fixture_only_candidate"
+    },
+    "obsidian_note_adapter_status": {
+      "type": "string",
+      "const": "fixture_only_candidate"
+    },
+    "rag_evidence_contract_status": {
+      "type": "string",
+      "const": "candidate_ready"
+    },
+    "writelab_diagnostic_boundary_status": {
+      "type": "string",
+      "const": "fixture_or_mock_only"
+    },
+    "privacy_boundary_status": {
+      "type": "string",
+      "const": "private_sources_blocked_without_authorization"
+    },
+    "human_authorization_required_for_private_sources": {
+      "type": "boolean",
+      "const": true
     },
     "command_chain": {
       "type": "array",

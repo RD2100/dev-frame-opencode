@@ -2912,6 +2912,17 @@ _PAPER_BUSINESS_SD07_GATE = {
     "dedicated_pilot_taskspec_required_for_live_writelab": True,
 }
 
+_PAPER_MVP_STATUS = {
+    "paper_capability_map_status": "candidate_ready",
+    "citation_integrity_gate_status": "candidate_ready",
+    "zotero_metadata_adapter_status": "fixture_only_candidate",
+    "obsidian_note_adapter_status": "fixture_only_candidate",
+    "rag_evidence_contract_status": "candidate_ready",
+    "writelab_diagnostic_boundary_status": "fixture_or_mock_only",
+    "privacy_boundary_status": "private_sources_blocked_without_authorization",
+    "human_authorization_required_for_private_sources": True,
+}
+
 def _build_paper_business_validation_report(
     generated_at: str | None = None,
 ) -> dict[str, Any]:
@@ -2924,6 +2935,7 @@ def _build_paper_business_validation_report(
         "candidate_status": "BUSINESS_CAPABILITY_VALIDATION_CANDIDATE",
         "generated_at": generated,
         "sd07_governance_gate": dict(_PAPER_BUSINESS_SD07_GATE),
+        **_PAPER_MVP_STATUS,
         "command_chain": list(_PAPER_BUSINESS_COMMAND_CHAIN),
         "evidence_matrix": list(_PAPER_BUSINESS_EVIDENCE_MATRIX),
         "privacy_boundary": {
@@ -2963,6 +2975,7 @@ def _build_paper_business_validation_report(
             "No live WriteLab connectivity validation in this report.",
             "No live OpenCode, daemon worker, ChatGPT/CDP, or cloud execution.",
             "This report is candidate evidence and cannot claim final acceptance.",
+            "Real Zotero library and real Obsidian vault access require future authorization.",
         ],
     }
 

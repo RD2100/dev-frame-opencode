@@ -126,6 +126,17 @@ def test_business_validation_report_matches_machine_schema():
     assert gate["live_writelab_status"] == "blocked_until_dedicated_pilot_taskspec"
     assert gate["fresh_runtime_authorization_required"] is True
     assert gate["dedicated_pilot_taskspec_required_for_live_writelab"] is True
+    assert report["paper_capability_map_status"] == "candidate_ready"
+    assert report["citation_integrity_gate_status"] == "candidate_ready"
+    assert report["zotero_metadata_adapter_status"] == "fixture_only_candidate"
+    assert report["obsidian_note_adapter_status"] == "fixture_only_candidate"
+    assert report["rag_evidence_contract_status"] == "candidate_ready"
+    assert report["writelab_diagnostic_boundary_status"] == "fixture_or_mock_only"
+    assert (
+        report["privacy_boundary_status"]
+        == "private_sources_blocked_without_authorization"
+    )
+    assert report["human_authorization_required_for_private_sources"] is True
     assert report["command_chain"] == [
         "paper create",
         "paper run",
@@ -182,6 +193,7 @@ def test_business_validation_cli_emits_schema_valid_json():
     assert report["known_gaps"]
     assert any("No real paper" in gap for gap in report["known_gaps"])
     assert any("No live WriteLab" in gap for gap in report["known_gaps"])
+    assert any("Real Zotero" in gap for gap in report["known_gaps"])
     assert report["sd07_governance_gate"]["gate_id"] == "SD-07"
     assert report["sd07_governance_gate"]["candidate_evidence_only"] is True
 

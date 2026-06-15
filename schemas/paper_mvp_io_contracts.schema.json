@@ -1,0 +1,172 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Paper MVP I/O Contracts",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract_version",
+    "contracts"
+  ],
+  "properties": {
+    "contract_version": {
+      "type": "string",
+      "const": "1.0"
+    },
+    "contracts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "PaperTaskInput",
+        "PaperDiagnosticRequest",
+        "PaperDiagnosticResult",
+        "PaperCitationEvidence",
+        "PaperRetrievalEvidence",
+        "PaperRevisionSuggestion",
+        "PaperPrivacyBoundary",
+        "PaperHumanGate",
+        "PaperReviewerVerdict"
+      ],
+      "properties": {
+        "PaperTaskInput": {"$ref": "#/$defs/PaperTaskInput"},
+        "PaperDiagnosticRequest": {"$ref": "#/$defs/PaperDiagnosticRequest"},
+        "PaperDiagnosticResult": {"$ref": "#/$defs/PaperDiagnosticResult"},
+        "PaperCitationEvidence": {"$ref": "#/$defs/PaperCitationEvidence"},
+        "PaperRetrievalEvidence": {"$ref": "#/$defs/PaperRetrievalEvidence"},
+        "PaperRevisionSuggestion": {"$ref": "#/$defs/PaperRevisionSuggestion"},
+        "PaperPrivacyBoundary": {"$ref": "#/$defs/PaperPrivacyBoundary"},
+        "PaperHumanGate": {"$ref": "#/$defs/PaperHumanGate"},
+        "PaperReviewerVerdict": {"$ref": "#/$defs/PaperReviewerVerdict"}
+      }
+    }
+  },
+  "$defs": {
+    "SourceLevel": {
+      "type": "string",
+      "enum": [
+        "VERIFIED_SOURCE",
+        "USER_NOTE_LEAD",
+        "NEEDS_VERIFICATION",
+        "GENERAL_MODEL_SUGGESTION",
+        "SOURCE_NOT_AVAILABLE"
+      ]
+    },
+    "FinalStatus": {
+      "type": "string",
+      "enum": [
+        "candidate",
+        "human_required",
+        "blocked",
+        "needs_more_evidence"
+      ]
+    },
+    "CommonOutputFields": {
+      "type": "object",
+      "required": [
+        "task_type",
+        "input_scope",
+        "detected_issues",
+        "revision_suggestions",
+        "evidence_used",
+        "citation_risk",
+        "privacy_risk",
+        "human_required",
+        "final_status",
+        "known_gaps"
+      ],
+      "properties": {
+        "task_type": {"type": "string"},
+        "input_scope": {"type": "string"},
+        "detected_issues": {"type": "array", "items": {"type": "object"}},
+        "revision_suggestions": {"type": "array", "items": {"type": "object"}},
+        "evidence_used": {"type": "array", "items": {"type": "object"}},
+        "citation_risk": {"type": "string", "enum": ["none", "low", "medium", "high", "blocked"]},
+        "privacy_risk": {"type": "string", "enum": ["none", "low", "medium", "high", "blocked"]},
+        "human_required": {"type": "boolean"},
+        "final_status": {"$ref": "#/$defs/FinalStatus"},
+        "known_gaps": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "PaperTaskInput": {
+      "type": "object",
+      "required": ["task_id", "task_type", "input_scope", "privacy_boundary"],
+      "properties": {
+        "task_id": {"type": "string"},
+        "task_type": {"type": "string"},
+        "input_scope": {"type": "string", "enum": ["synthetic_offline", "metadata_only", "redacted_excerpt", "real_private_content"]},
+        "privacy_boundary": {"$ref": "#/$defs/PaperPrivacyBoundary"}
+      }
+    },
+    "PaperDiagnosticRequest": {
+      "allOf": [
+        {"$ref": "#/$defs/CommonOutputFields"},
+        {
+          "type": "object",
+          "required": ["request_id"],
+          "properties": {"request_id": {"type": "string"}}
+        }
+      ]
+    },
+    "PaperDiagnosticResult": {"$ref": "#/$defs/CommonOutputFields"},
+    "PaperCitationEvidence": {
+      "allOf": [
+        {"$ref": "#/$defs/CommonOutputFields"},
+        {
+          "type": "object",
+          "required": ["source_level", "citation_key"],
+          "properties": {
+            "source_level": {"$ref": "#/$defs/SourceLevel"},
+            "citation_key": {"type": ["string", "null"]},
+            "doi": {"type": ["string", "null"]},
+            "source_available": {"type": "boolean"}
+          }
+        }
+      ]
+    },
+    "PaperRetrievalEvidence": {
+      "allOf": [
+        {"$ref": "#/$defs/CommonOutputFields"},
+        {
+          "type": "object",
+          "required": ["source_id", "source_type", "source_level", "privacy_level", "stale_status"],
+          "properties": {
+            "source_id": {"type": "string"},
+            "source_type": {"type": "string"},
+            "source_level": {"$ref": "#/$defs/SourceLevel"},
+            "privacy_level": {"type": "string", "enum": ["public_metadata", "synthetic_note", "redacted_excerpt", "private_blocked"]},
+            "stale_status": {"type": "string", "enum": ["fresh", "stale", "deleted", "unknown"]}
+          }
+        }
+      ]
+    },
+    "PaperRevisionSuggestion": {"$ref": "#/$defs/CommonOutputFields"},
+    "PaperPrivacyBoundary": {
+      "type": "object",
+      "required": ["contains_real_paper_full_text", "contains_private_note_raw", "runtime_authorization_required"],
+      "properties": {
+        "contains_real_paper_full_text": {"type": "boolean", "const": false},
+        "contains_private_note_raw": {"type": "boolean", "const": false},
+        "runtime_authorization_required": {"type": "boolean"}
+      }
+    },
+    "PaperHumanGate": {
+      "type": "object",
+      "required": ["human_required", "reason"],
+      "properties": {
+        "human_required": {"type": "boolean"},
+        "reason": {"type": "string"}
+      }
+    },
+    "PaperReviewerVerdict": {
+      "allOf": [
+        {"$ref": "#/$defs/CommonOutputFields"},
+        {
+          "type": "object",
+          "required": ["reviewer_pack_is_final_verdict"],
+          "properties": {
+            "reviewer_pack_is_final_verdict": {"type": "boolean", "const": false}
+          }
+        }
+      ]
+    }
+  }
+}

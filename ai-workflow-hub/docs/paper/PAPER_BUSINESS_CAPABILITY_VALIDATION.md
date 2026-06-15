@@ -19,6 +19,17 @@ The JSON report is candidate evidence only. It is intentionally constrained to
 `validation_mode = synthetic_offline` and
 `runtime_authorization_required_for_real_content = true`.
 
+Offline MVP candidate fields included in the report:
+
+- `paper_capability_map_status = "candidate_ready"`
+- `citation_integrity_gate_status = "candidate_ready"`
+- `zotero_metadata_adapter_status = "fixture_only_candidate"`
+- `obsidian_note_adapter_status = "fixture_only_candidate"`
+- `rag_evidence_contract_status = "candidate_ready"`
+- `writelab_diagnostic_boundary_status = "fixture_or_mock_only"`
+- `privacy_boundary_status = "private_sources_blocked_without_authorization"`
+- `human_authorization_required_for_private_sources = true`
+
 ## Scope
 
 Validated with synthetic/offline/mock inputs:
@@ -32,10 +43,14 @@ Validated with synthetic/offline/mock inputs:
 - `verify`, `checkpoint`, and `verify-chain` have local verifier tests.
 - WriteLab adapter/client coverage uses fixtures or mock transports, not live
   external services.
+- Citation integrity, Zotero metadata-only, Obsidian fixture notes, and RAG
+  retrieval evidence are covered by offline helper tests and synthetic fixtures.
 
 Out of scope for this phase:
 
 - Real manuscript/full-text processing.
+- Real Zotero private-library access.
+- Real Obsidian vault scanning.
 - Live WriteLab calls.
 - Live OpenCode, ChatGPT/CDP, daemon worker, or cloud runs.
 - Final acceptance of a real paper result.
