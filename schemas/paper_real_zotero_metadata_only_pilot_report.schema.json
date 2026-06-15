@@ -11,6 +11,7 @@
     "workflow_type",
     "generated_at",
     "connection",
+    "scope_limits",
     "privacy_boundary",
     "final_acceptance_claimed",
     "pilot_status",
@@ -69,6 +70,26 @@
         "uses_api_key": {"type": "boolean", "const": false},
         "uses_browser_cdp": {"type": "boolean", "const": false},
         "uses_cloud": {"type": "boolean", "const": false}
+      }
+    },
+    "scope_limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "max_export_bytes",
+        "export_size_bytes",
+        "export_size_within_limit",
+        "max_items",
+        "item_count",
+        "item_count_within_limit"
+      ],
+      "properties": {
+        "max_export_bytes": {"type": "integer", "minimum": 1},
+        "export_size_bytes": {"type": "integer", "minimum": 0},
+        "export_size_within_limit": {"type": "boolean"},
+        "max_items": {"type": "integer", "minimum": 1},
+        "item_count": {"type": "integer", "minimum": 0},
+        "item_count_within_limit": {"type": "boolean"}
       }
     },
     "privacy_boundary": {

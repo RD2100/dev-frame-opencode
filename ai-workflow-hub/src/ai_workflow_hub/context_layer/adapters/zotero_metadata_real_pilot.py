@@ -22,6 +22,8 @@ CONNECTION_REQUIRED = "ZOTERO_METADATA_CONNECTION_REQUIRED"
 BLOCKED = "BLOCKED"
 
 ALLOWED_EXPORT_MODES = {"export_file"}
+MAX_EXPORT_BYTES = 5 * 1024 * 1024
+MAX_EXPORT_ITEMS = 500
 SUPPORTED_METADATA_FORMATS = {
     "bibtex",
     "better_bibtex_json",
@@ -419,6 +421,17 @@ def _connection_required(reason: str) -> dict[str, Any]:
     }
 
 
+def _scope_limits(export_size_bytes: int = 0, item_count: int = 0) -> dict[str, Any]:
+    return {
+        "max_export_bytes": MAX_EXPORT_BYTES,
+        "export_size_bytes": export_size_bytes,
+        "export_size_within_limit": export_size_bytes <= MAX_EXPORT_BYTES,
+        "max_items": MAX_EXPORT_ITEMS,
+        "item_count": item_count,
+        "item_count_within_limit": item_count <= MAX_EXPORT_ITEMS,
+    }
+
+
 def build_real_zotero_metadata_pilot_report(
     *,
     authorization_decision_path: str | Path | None,
@@ -444,6 +457,7 @@ def build_real_zotero_metadata_pilot_report(
             "uses_browser_cdp": False,
             "uses_cloud": False,
         },
+        "scope_limits": _scope_limits(),
         "privacy_boundary": {
             "zotero_attachments_read": False,
             "pdf_read": False,
@@ -490,6 +504,18 @@ def build_real_zotero_metadata_pilot_report(
     if not export.exists():
         return {**base, **_connection_required("zotero_metadata_export_path_not_found")}
 
+    export_size_bytes = export.stat().st_size
+    scoped_base = {**base, "scope_limits": _scope_limits(export_size_bytes=export_size_bytes)}
+    if export_size_bytes > MAX_EXPORT_BYTES:
+        return {
+            **scoped_base,
+            "pilot_status": BLOCKED,
+            "source_available": False,
+            "human_required": True,
+            "authorization_result": auth_result,
+            "reasons": ["metadata_export_size_limit_exceeded"],
+        }
+
     export_text = export.read_text(encoding="utf-8-sig")
     try:
         raw = json.loads(export_text)
@@ -497,7 +523,7 @@ def build_real_zotero_metadata_pilot_report(
         metadata_format = _detect_text_format(export, export_text)
         if metadata_format not in {"bibtex", "ris"}:
             return {
-                **base,
+                **scoped_base,
                 "connection": {
                     **base["connection"],
                     "metadata_format_detected": metadata_format,
@@ -511,7 +537,7 @@ def build_real_zotero_metadata_pilot_report(
         )
         if not raw:
             return {
-                **base,
+                **scoped_base,
                 "connection": {
                     **base["connection"],
                     "metadata_format_detected": metadata_format,
@@ -522,7 +548,7 @@ def build_real_zotero_metadata_pilot_report(
         metadata_format = _detect_json_format(raw)
     if metadata_format in UNSUPPORTED_METADATA_FORMATS:
         return {
-            **base,
+            **scoped_base,
             "connection": {
                 **base["connection"],
                 "metadata_format_detected": metadata_format,
@@ -532,7 +558,7 @@ def build_real_zotero_metadata_pilot_report(
     forbidden = _forbidden_keys(raw)
     if forbidden:
         return {
-            **base,
+            **scoped_base,
             "connection": {
                 **base["connection"],
                 "metadata_format_detected": metadata_format,
@@ -545,7 +571,29 @@ def build_real_zotero_metadata_pilot_report(
             "forbidden_fields": forbidden,
         }
 
-    records = [_normalize_item(item) for item in _as_items(raw)]
+    items = _as_items(raw)
+    scoped_base = {
+        **scoped_base,
+        "scope_limits": _scope_limits(
+            export_size_bytes=export_size_bytes,
+            item_count=len(items),
+        ),
+    }
+    if len(items) > MAX_EXPORT_ITEMS:
+        return {
+            **scoped_base,
+            "connection": {
+                **base["connection"],
+                "metadata_format_detected": metadata_format,
+            },
+            "pilot_status": BLOCKED,
+            "source_available": False,
+            "human_required": True,
+            "authorization_result": auth_result,
+            "reasons": ["metadata_export_item_count_limit_exceeded"],
+        }
+
+    records = [_normalize_item(item) for item in items]
     records = [record for record in records if record]
     fingerprints = [_fingerprint(record) for record in records]
     redacted_samples = [
@@ -559,7 +607,7 @@ def build_real_zotero_metadata_pilot_report(
         for record, fingerprint in zip(records[:3], fingerprints[:3], strict=False)
     ]
     return {
-        **base,
+        **scoped_base,
         "connection": {
             **base["connection"],
             "metadata_format_detected": metadata_format,

@@ -88,6 +88,9 @@ def test_export_file_metadata_only_pilot_passes_with_authorization(tmp_path):
     jsonschema.validate(instance=report, schema=load_schema())
     assert report["pilot_status"] == "PASS_METADATA_ONLY"
     assert report["connection"]["metadata_format_detected"] == "zotero_api_json"
+    assert report["scope_limits"]["export_size_within_limit"] is True
+    assert report["scope_limits"]["item_count"] == 1
+    assert report["scope_limits"]["item_count_within_limit"] is True
     assert report["source_available"] is True
     assert report["human_required"] is False
     assert report["metadata_summary"]["item_count"] == 1
@@ -481,6 +484,66 @@ def test_export_with_zotero_storage_or_note_fields_is_blocked(tmp_path):
     assert {"abstractNote", "attachmentpath", "itemURI", "localLibraryPath"}.issubset(
         set(report["forbidden_fields"])
     )
+
+
+def test_export_file_size_limit_is_blocked(tmp_path):
+    decision_path = tmp_path / "decision.json"
+    export_path = tmp_path / "oversized-export.json"
+    write_decision(decision_path)
+    write_export(export_path)
+
+    with patch(
+        "ai_workflow_hub.context_layer.adapters.zotero_metadata_real_pilot.MAX_EXPORT_BYTES",
+        10,
+    ):
+        report = build_real_zotero_metadata_pilot_report(
+            authorization_decision_path=decision_path,
+            source_mode="export_file",
+            export_path=export_path,
+            generated_at="2026-06-15T00:00:00+00:00",
+        )
+
+    jsonschema.validate(instance=report, schema=load_schema())
+    assert report["pilot_status"] == "BLOCKED"
+    assert report["human_required"] is True
+    assert report["reasons"] == ["metadata_export_size_limit_exceeded"]
+    assert report["scope_limits"]["max_export_bytes"] == 10
+    assert report["scope_limits"]["export_size_within_limit"] is False
+
+
+def test_export_item_count_limit_is_blocked(tmp_path):
+    decision_path = tmp_path / "decision.json"
+    export_path = tmp_path / "too-many-items-export.json"
+    write_decision(decision_path)
+    export_path.write_text(
+        json.dumps(
+            [
+                {"key": "ITEM1", "itemType": "journalArticle", "title": "One"},
+                {"key": "ITEM2", "itemType": "journalArticle", "title": "Two"},
+            ]
+        ),
+        encoding="utf-8",
+    )
+
+    with patch(
+        "ai_workflow_hub.context_layer.adapters.zotero_metadata_real_pilot.MAX_EXPORT_ITEMS",
+        1,
+    ):
+        report = build_real_zotero_metadata_pilot_report(
+            authorization_decision_path=decision_path,
+            source_mode="export_file",
+            export_path=export_path,
+            generated_at="2026-06-15T00:00:00+00:00",
+        )
+
+    jsonschema.validate(instance=report, schema=load_schema())
+    assert report["pilot_status"] == "BLOCKED"
+    assert report["human_required"] is True
+    assert report["reasons"] == ["metadata_export_item_count_limit_exceeded"]
+    assert report["connection"]["metadata_format_detected"] == "zotero_api_json"
+    assert report["scope_limits"]["max_items"] == 1
+    assert report["scope_limits"]["item_count"] == 2
+    assert report["scope_limits"]["item_count_within_limit"] is False
 
 
 def test_web_api_mode_is_not_authorized(tmp_path):

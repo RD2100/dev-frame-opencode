@@ -35,6 +35,20 @@ The same values can be passed with:
 If any required input is missing, the report returns
 `ZOTERO_METADATA_CONNECTION_REQUIRED`.
 
+## Scope Limits
+
+The pilot is intentionally scoped for a small metadata-only trial, not whole
+library ingestion. Reports include a machine-readable `scope_limits` object.
+By default:
+
+- `max_export_bytes`: 5 MiB
+- `max_items`: 500 metadata records
+
+If the export file exceeds the size limit, the report returns `BLOCKED` with
+`metadata_export_size_limit_exceeded`. If the parsed metadata record count
+exceeds the item limit, the report returns `BLOCKED` with
+`metadata_export_item_count_limit_exceeded`.
+
 ## Supported Export Formats
 
 The pilot currently accepts JSON metadata exports, local BibTeX metadata
