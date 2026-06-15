@@ -95,6 +95,24 @@ def test_authorization_request_records_agent_acceptance_rules_but_not_runtime_au
     assert request["request_is_authorization"] is False
 
 
+def test_authorization_request_agent_acceptance_rules_are_closed_shape():
+    request = build_runtime_authorization_request()
+    schema = load_schema()
+    jsonschema.validate(instance=request, schema=schema)
+
+    forged_grant = json.loads(json.dumps(request))
+    forged_grant["agent_acceptance_rules"]["real_resource_authorization_granted"] = True
+    with pytest.raises(jsonschema.ValidationError):
+        jsonschema.validate(instance=forged_grant, schema=schema)
+
+    raw_runtime_hint = json.loads(json.dumps(request))
+    raw_runtime_hint["agent_acceptance_rules"]["runtime_authorization_ref"] = (
+        "runtime-authorization-must-not-come-from-agent-acceptance-rules"
+    )
+    with pytest.raises(jsonschema.ValidationError):
+        jsonschema.validate(instance=raw_runtime_hint, schema=schema)
+
+
 def test_authorization_request_cli_emits_schema_valid_json():
     with patch("ai_workflow_hub.cli.init_env"):
         result = runner.invoke(
@@ -154,6 +172,26 @@ def test_human_authorization_decision_runtime_authorization_is_closed_shape():
     )
     with pytest.raises(jsonschema.ValidationError):
         jsonschema.validate(instance=raw_payload, schema=schema)
+
+
+def test_human_authorization_decision_agent_acceptance_rules_are_closed_shape():
+    decision = build_human_runtime_authorization_decision(
+        generated_at="2026-06-15T00:00:00+00:00",
+    )
+    schema = load_decision_schema()
+    jsonschema.validate(instance=decision, schema=schema)
+
+    forged_grant = json.loads(json.dumps(decision))
+    forged_grant["agent_acceptance_rules"]["real_resource_authorization_granted"] = True
+    with pytest.raises(jsonschema.ValidationError):
+        jsonschema.validate(instance=forged_grant, schema=schema)
+
+    raw_runtime_hint = json.loads(json.dumps(decision))
+    raw_runtime_hint["agent_acceptance_rules"]["runtime_authorization_ref"] = (
+        "runtime-authorization-must-not-come-from-agent-acceptance-rules"
+    )
+    with pytest.raises(jsonschema.ValidationError):
+        jsonschema.validate(instance=raw_runtime_hint, schema=schema)
 
 
 def test_human_authorization_decision_runtime_authorization_passes_gate():

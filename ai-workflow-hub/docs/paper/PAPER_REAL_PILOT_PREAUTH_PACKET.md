@@ -92,6 +92,9 @@ It still keeps all non-Zotero resources blocked and does not start the pilot:
 - `runtime_authorization` is a closed metadata-only shape; raw payload fields
   such as `paragraph_text`, `pdf_text`, attachment paths, or WriteLab payloads
   are invalid in the human authorization decision packet.
+- `agent_acceptance_rules` is a closed governance-readiness summary. It must
+  keep `real_resource_authorization_granted = false` and cannot carry a
+  `runtime_authorization_ref` or other live-resource grant.
 
 ## Pilot Scenario Matrix
 

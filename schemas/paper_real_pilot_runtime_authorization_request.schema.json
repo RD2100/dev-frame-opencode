@@ -143,7 +143,37 @@
     },
     "expiration_required": {"type": "boolean", "const": true},
     "revocation_required": {"type": "boolean", "const": true},
-    "agent_acceptance_rules": {"type": "object"},
+    "agent_acceptance_rules": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "module",
+        "task_spec",
+        "commit",
+        "verdict",
+        "rules_ready",
+        "rework_required",
+        "parent_pin_required",
+        "runtime_authorization_required_for_local_rules",
+        "real_resource_authorization_granted",
+        "evidence_artifact"
+      ],
+      "properties": {
+        "module": {"type": "string", "const": "agent-acceptance"},
+        "task_spec": {
+          "type": "string",
+          "const": "AGENT_ACCEPTANCE_PAPER_REAL_PILOT_RULES_A1"
+        },
+        "commit": {"type": "string", "minLength": 7},
+        "verdict": {"type": "string", "const": "accepted_with_limitations"},
+        "rules_ready": {"type": "boolean", "const": true},
+        "rework_required": {"type": "boolean", "const": false},
+        "parent_pin_required": {"type": "boolean", "const": false},
+        "runtime_authorization_required_for_local_rules": {"type": "boolean", "const": false},
+        "real_resource_authorization_granted": {"type": "boolean", "const": false},
+        "evidence_artifact": {"type": "string", "minLength": 1}
+      }
+    },
     "request_is_authorization": {"type": "boolean", "const": false},
     "real_pilot_ready": {"type": "boolean", "const": false},
     "final_acceptance_claimed": {"type": "boolean", "const": false},
