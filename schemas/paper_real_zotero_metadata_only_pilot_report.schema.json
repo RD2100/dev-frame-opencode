@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Paper Real Zotero Metadata Only Pilot Report",
   "type": "object",
-  "additionalProperties": true,
+  "additionalProperties": false,
   "required": [
     "profile",
     "schema_version",
@@ -48,6 +48,16 @@
     },
     "source_available": {"type": "boolean"},
     "human_required": {"type": "boolean"},
+    "authorization_result": {"type": "object"},
+    "reasons": {
+      "type": "array",
+      "items": {"type": "string", "minLength": 1}
+    },
+    "forbidden_file_suffix": {"type": "string", "minLength": 1},
+    "forbidden_fields": {
+      "type": "array",
+      "items": {"type": "string", "minLength": 1}
+    },
     "connection": {
       "type": "object",
       "additionalProperties": false,

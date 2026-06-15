@@ -136,6 +136,13 @@ def test_pass_report_schema_requires_manifest_boundary_fields(tmp_path):
     with pytest.raises(jsonschema.ValidationError):
         jsonschema.validate(instance=final_acceptance_claimed, schema=schema)
 
+    raw_top_level_extra = json.loads(json.dumps(report))
+    raw_top_level_extra["paragraph_text"] = (
+        "Raw paragraph text must not be accepted as top-level report evidence"
+    )
+    with pytest.raises(jsonschema.ValidationError):
+        jsonschema.validate(instance=raw_top_level_extra, schema=schema)
+
 
 def test_pass_report_schema_requires_structured_manifest_records(tmp_path):
     decision_path = tmp_path / "decision.json"

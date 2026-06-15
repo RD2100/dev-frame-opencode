@@ -113,6 +113,8 @@ carry redacted sample booleans and fingerprints, and redaction records must stay
 The EvidenceManifest and its source records are closed shapes; extra fields such
 as `paragraph_text` or `zotero_attachment_path` are invalid even if the required
 metadata-only fields are present.
+The top-level report shape is closed as well; raw content fields are invalid at
+the report root and cannot be hidden outside the EvidenceManifest.
 
 Allowed metadata fields include:
 
