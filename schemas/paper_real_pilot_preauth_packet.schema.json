@@ -125,6 +125,7 @@
     },
     "reviewer_verdict_template": {
       "type": "object",
+      "additionalProperties": false,
       "required": [
         "verdict_id",
         "reviewer",
@@ -138,7 +139,40 @@
         "evidence_manifest_ref",
         "expires_at",
         "limitations"
-      ]
+      ],
+      "properties": {
+        "verdict_id": {"type": "string", "minLength": 1},
+        "reviewer": {"type": "string", "minLength": 1},
+        "reviewed_packet_id": {"type": "string", "minLength": 1},
+        "verdict": {"type": "string", "const": "HUMAN_REQUIRED"},
+        "allowed_verdicts": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "enum": [
+              "APPROVED_FOR_METADATA_ONLY_PILOT",
+              "APPROVED_FOR_ALLOWLISTED_NOTE_PILOT",
+              "APPROVED_FOR_REDACTED_EXCERPT_PILOT",
+              "APPROVED_FOR_LIVE_WRITELAB_PILOT",
+              "HUMAN_REQUIRED",
+              "BLOCKED",
+              "REJECTED"
+            ]
+          }
+        },
+        "approved_sources": {"type": "array", "maxItems": 0},
+        "approved_operations": {"type": "array", "maxItems": 0},
+        "approved_repo_paths": {"type": "array", "maxItems": 0},
+        "redaction_policy_ref": {"type": "string", "minLength": 1},
+        "evidence_manifest_ref": {"type": "string", "minLength": 1},
+        "expires_at": {"type": "string", "minLength": 1},
+        "limitations": {
+          "type": "array",
+          "minItems": 1,
+          "items": {"type": "string", "minLength": 1}
+        }
+      }
     },
     "preauth_status": {"type": "string", "const": "PREAUTH_PACKET_READY"},
     "non_claims": {

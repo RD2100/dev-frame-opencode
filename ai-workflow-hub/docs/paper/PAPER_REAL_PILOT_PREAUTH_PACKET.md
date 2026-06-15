@@ -127,6 +127,9 @@ Allowed future verdicts:
 - `REJECTED`
 
 The template starts as `HUMAN_REQUIRED`; it is not self-approving.
+The `reviewer_verdict_template` is also a closed template shape. It cannot set
+approval verdicts, approved sources, approved operations, or live-resource grant
+fields until a future reviewer issues a separate scoped verdict.
 
 ## Agent-Acceptance Handoff
 

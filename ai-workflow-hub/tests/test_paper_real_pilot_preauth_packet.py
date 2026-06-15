@@ -74,11 +74,24 @@ def test_preauth_packet_reviewer_verdict_template_is_constrained():
     packet = build_preauth_packet()
     verdict_template = packet["reviewer_verdict_template"]
 
+    jsonschema.validate(instance=packet, schema=load_schema())
     assert verdict_template["verdict"] == "HUMAN_REQUIRED"
     assert verdict_template["allowed_verdicts"] == REVIEWER_VERDICTS
     assert "APPROVED_FOR_LIVE_WRITELAB_PILOT" in verdict_template["allowed_verdicts"]
     assert verdict_template["approved_sources"] == []
     assert verdict_template["approved_operations"] == []
+
+    premature_approval = json.loads(json.dumps(packet))
+    premature_approval["reviewer_verdict_template"]["verdict"] = (
+        "APPROVED_FOR_METADATA_ONLY_PILOT"
+    )
+    with pytest.raises(jsonschema.ValidationError):
+        jsonschema.validate(instance=premature_approval, schema=load_schema())
+
+    live_grant = json.loads(json.dumps(packet))
+    live_grant["reviewer_verdict_template"]["live_resource_access_permitted"] = True
+    with pytest.raises(jsonschema.ValidationError):
+        jsonschema.validate(instance=live_grant, schema=load_schema())
 
 
 def test_preauth_human_authorization_template_is_closed_shape():
