@@ -128,6 +128,14 @@ Supported fixture scenarios:
 - `unverified-citation`
 - `final-acceptance-blocked`
 
+Preauthorization packet CLI:
+
+```powershell
+$env:PYTHONPATH='src'
+python -m ai_workflow_hub.cli paper real-pilot-preauth `
+  --output paper-real-pilot-preauth-packet.json
+```
+
 Existing offline paper boundaries should also remain green:
 
 ```powershell
@@ -149,6 +157,7 @@ This gate does not mean:
 - live WriteLab is callable
 - real paper pilot has started
 - final governance acceptance has been reached
+- a preauthorization packet has been approved by a human
 
 ## Agent-Acceptance Rule Request
 

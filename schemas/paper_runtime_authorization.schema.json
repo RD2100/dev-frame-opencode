@@ -17,6 +17,10 @@
     "redaction_policy_ref",
     "human_gate_ref",
     "evidence_manifest_ref",
+    "authorization_kind",
+    "resource_binding",
+    "fixture_authorization_reusable_for_real_access",
+    "live_resource_access_permitted",
     "external_runtime_allowed",
     "live_writelab_allowed",
     "real_zotero_allowed",
@@ -94,6 +98,16 @@
     "redaction_policy_ref": {"type": "string", "minLength": 1},
     "human_gate_ref": {"type": "string", "minLength": 1},
     "evidence_manifest_ref": {"type": "string", "minLength": 1},
+    "authorization_kind": {
+      "type": "string",
+      "enum": ["fixture", "human_runtime_authorization"]
+    },
+    "resource_binding": {
+      "type": "string",
+      "enum": ["fixture_only", "live_resource"]
+    },
+    "fixture_authorization_reusable_for_real_access": {"type": "boolean", "const": false},
+    "live_resource_access_permitted": {"type": "boolean"},
     "external_runtime_allowed": {"type": "boolean", "default": false},
     "live_writelab_allowed": {"type": "boolean", "default": false},
     "real_zotero_allowed": {"type": "boolean", "default": false},

@@ -50,6 +50,9 @@ REAL_PILOT_FLAGS = {
     "real_paper_excerpt_allowed",
 }
 
+AUTHORIZATION_KINDS = {"fixture", "human_runtime_authorization"}
+RESOURCE_BINDINGS = {"fixture_only", "live_resource"}
+
 REAL_PILOT_OPERATIONS = {
     "real_zotero_metadata",
     "real_obsidian_allowlisted_note",
@@ -202,6 +205,15 @@ def validate_runtime_authorization(
         elif not isinstance(authorization.get(flag), bool):
             reasons.append(f"invalid_{flag}")
 
+    if authorization.get("authorization_kind") not in AUTHORIZATION_KINDS:
+        reasons.append("missing_or_invalid_authorization_kind")
+    if authorization.get("resource_binding") not in RESOURCE_BINDINGS:
+        reasons.append("missing_or_invalid_resource_binding")
+    if authorization.get("fixture_authorization_reusable_for_real_access") is not False:
+        reasons.append("fixture_authorization_reuse_not_blocked")
+    if not isinstance(authorization.get("live_resource_access_permitted"), bool):
+        reasons.append("missing_or_invalid_live_resource_access_permitted")
+
     return _result(
         allowed=not reasons,
         status=PASS if not reasons else HUMAN_REQUIRED,
@@ -314,6 +326,27 @@ def evaluate_real_pilot_request(request: dict[str, Any]) -> dict[str, Any]:
     if request.get("obsidian_note_as_verified_source") is True:
         reasons.append("obsidian_note_cannot_be_verified_source")
 
+    real_resource_requested = any(
+        request.get(key) is True
+        for key in (
+            "real_zotero_requested",
+            "real_obsidian_requested",
+            "real_pdf_requested",
+            "real_paper_excerpt_requested",
+            "live_writelab_requested",
+            "rag_private_source_requested",
+        )
+    )
+    if real_resource_requested:
+        if auth.get("authorization_kind") != "human_runtime_authorization":
+            reasons.append("real_resource_requires_human_runtime_authorization")
+        if auth.get("resource_binding") != "live_resource":
+            reasons.append("real_resource_requires_live_resource_binding")
+        if auth.get("fixture_authorization_reusable_for_real_access") is not False:
+            reasons.append("fixture_authorization_reuse_not_blocked")
+        if auth.get("live_resource_access_permitted") is not True:
+            reasons.append("live_resource_access_not_permitted")
+
     requested_operations = {
         "real_zotero_requested": "real_zotero_allowed",
         "real_obsidian_requested": "real_obsidian_allowed",
@@ -387,6 +420,10 @@ def build_fixture_runtime_authorization(**overrides: Any) -> dict[str, Any]:
         "redaction_policy_ref": "fixture-redaction-policy-a1",
         "human_gate_ref": "fixture-human-gate-a1",
         "evidence_manifest_ref": "fixture-evidence-manifest-a1",
+        "authorization_kind": "fixture",
+        "resource_binding": "fixture_only",
+        "fixture_authorization_reusable_for_real_access": False,
+        "live_resource_access_permitted": False,
         "external_runtime_allowed": False,
         "live_writelab_allowed": False,
         "real_zotero_allowed": True,
@@ -474,11 +511,12 @@ def _fixture_request_for_scenario(scenario: str) -> dict[str, Any]:
         "runtime_authorization": authorization,
         "redaction_policy": redaction_policy,
         "evidence_manifest": evidence_manifest,
-        "real_zotero_requested": True,
+        "fixture_metadata_simulation": True,
     }
 
     if scenario == "missing-authorization":
         request["runtime_authorization"] = None
+        request["real_zotero_requested"] = True
     elif scenario == "live-writelab-blocked":
         request.update(
             {
@@ -490,7 +528,6 @@ def _fixture_request_for_scenario(scenario: str) -> dict[str, Any]:
                     allowed_operations=["live_writelab"],
                     real_zotero_allowed=False,
                 ),
-                "real_zotero_requested": False,
             }
         )
     elif scenario == "private-rag-blocked-without-manifest":
@@ -500,13 +537,12 @@ def _fixture_request_for_scenario(scenario: str) -> dict[str, Any]:
                 "source": "rag_private_source",
                 "rag_private_source_requested": True,
                 "evidence_manifest": None,
-                "real_zotero_requested": False,
             }
         )
     elif scenario == "unverified-citation":
-        request.update({"citation_source_level": USER_NOTE_LEAD, "real_zotero_requested": False})
+        request.update({"citation_source_level": USER_NOTE_LEAD})
     elif scenario == "final-acceptance-blocked":
-        request.update({"final_acceptance_requested": True, "real_zotero_requested": False})
+        request.update({"final_acceptance_requested": True})
     elif scenario != "metadata-only-pass":
         raise ValueError(f"unknown local dry-run scenario: {scenario}")
 

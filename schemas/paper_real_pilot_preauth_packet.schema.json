@@ -1,0 +1,136 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Paper Real Pilot Preauthorization Packet",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "packet_id",
+    "task_id",
+    "project_id",
+    "workflow_type",
+    "created_at",
+    "requested_pilot_stage",
+    "requested_sources",
+    "requested_operations",
+    "requested_repo_paths",
+    "sensitive_fields",
+    "redaction_policy_ref",
+    "evidence_manifest_required",
+    "reviewer_verdict_required",
+    "human_runtime_authorization_required",
+    "agent_acceptance_rules_required",
+    "fixture_authorization_reusable_for_real_access",
+    "live_resource_access_permitted",
+    "external_runtime_allowed",
+    "known_blockers",
+    "next_required_approval",
+    "human_runtime_authorization_request_template",
+    "pilot_scenario_matrix",
+    "agent_acceptance_rule_handoff",
+    "reviewer_verdict_template",
+    "preauth_status",
+    "non_claims"
+  ],
+  "properties": {
+    "packet_id": {"type": "string", "minLength": 1},
+    "task_id": {"type": "string", "const": "PAPER_REAL_PILOT_PREAUTH_PACKET_A1"},
+    "project_id": {"type": "string", "minLength": 1},
+    "workflow_type": {"type": "string", "const": "paper"},
+    "created_at": {"type": "string", "minLength": 1},
+    "requested_pilot_stage": {"type": "string", "const": "preauth_only"},
+    "requested_sources": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+    "requested_operations": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+    "requested_repo_paths": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+    "sensitive_fields": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+    "redaction_policy_ref": {"type": "string", "minLength": 1},
+    "evidence_manifest_required": {"type": "boolean", "const": true},
+    "reviewer_verdict_required": {"type": "boolean", "const": true},
+    "human_runtime_authorization_required": {"type": "boolean", "const": true},
+    "agent_acceptance_rules_required": {"type": "boolean", "const": true},
+    "fixture_authorization_reusable_for_real_access": {"type": "boolean", "const": false},
+    "live_resource_access_permitted": {"type": "boolean", "const": false},
+    "external_runtime_allowed": {"type": "boolean", "const": false},
+    "known_blockers": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+    "next_required_approval": {"type": "string", "const": "human_runtime_authorization"},
+    "human_runtime_authorization_request_template": {
+      "type": "object",
+      "required": [
+        "human_gate_ref",
+        "authorized_by",
+        "expires_at",
+        "allowed_sources",
+        "allowed_repo_paths",
+        "allowed_operations",
+        "redaction_policy_ref",
+        "evidence_manifest_ref",
+        "reviewer_verdict_ref",
+        "privacy_scope",
+        "revocation_status",
+        "authorization_kind",
+        "resource_binding",
+        "fixture_authorization_reusable_for_real_access",
+        "live_resource_access_permitted"
+      ]
+    },
+    "pilot_scenario_matrix": {
+      "type": "array",
+      "minItems": 5,
+      "items": {
+        "type": "object",
+        "required": [
+          "stage",
+          "name",
+          "allowed_sources",
+          "allowed_operations",
+          "sensitive_fields",
+          "redaction_required",
+          "evidence_manifest_required",
+          "reviewer_verdict_required",
+          "agent_acceptance_rule_required",
+          "blocking_conditions"
+        ]
+      }
+    },
+    "agent_acceptance_rule_handoff": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["rule_id", "description"]
+      }
+    },
+    "reviewer_verdict_template": {
+      "type": "object",
+      "required": [
+        "verdict_id",
+        "reviewer",
+        "reviewed_packet_id",
+        "verdict",
+        "allowed_verdicts",
+        "approved_sources",
+        "approved_operations",
+        "approved_repo_paths",
+        "redaction_policy_ref",
+        "evidence_manifest_ref",
+        "expires_at",
+        "limitations"
+      ]
+    },
+    "preauth_status": {"type": "string", "const": "PREAUTH_PACKET_READY"},
+    "non_claims": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "enum": [
+          "real_pilot_ready",
+          "real_zotero_ready",
+          "real_obsidian_ready",
+          "real_pdf_full_text_ready",
+          "live_writelab_ready",
+          "final_governance_acceptance"
+        ]
+      }
+    }
+  }
+}

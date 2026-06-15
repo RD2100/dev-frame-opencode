@@ -35,6 +35,10 @@ def valid_runtime_authorization(**overrides):
         "redaction_policy_ref": "redaction-policy-a1",
         "human_gate_ref": "human-gate-a1",
         "evidence_manifest_ref": "manifest-a1",
+        "authorization_kind": "human_runtime_authorization",
+        "resource_binding": "live_resource",
+        "fixture_authorization_reusable_for_real_access": False,
+        "live_resource_access_permitted": False,
         "external_runtime_allowed": False,
         "live_writelab_allowed": False,
         "real_zotero_allowed": True,
@@ -94,6 +98,20 @@ def test_runtime_authorization_fails_closed_when_human_gate_missing():
     assert result["status"] == HUMAN_REQUIRED
     assert result["allowed"] is False
     assert "missing_human_gate_ref" in result["reasons"]
+
+
+def test_runtime_authorization_requires_authorization_kind():
+    auth = valid_runtime_authorization()
+    auth.pop("authorization_kind")
+
+    result = validate_runtime_authorization(
+        auth,
+        task_id="REAL_PILOT_AUTHORIZATION_GATE_A1",
+        now=datetime(2026, 6, 15, 12, 0, tzinfo=timezone.utc),
+    )
+
+    assert result["status"] == HUMAN_REQUIRED
+    assert "missing_or_invalid_authorization_kind" in result["reasons"]
 
 
 def test_runtime_authorization_fails_closed_when_expired_or_mismatched():

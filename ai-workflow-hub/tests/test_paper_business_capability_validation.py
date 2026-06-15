@@ -130,6 +130,7 @@ def test_business_validation_report_matches_machine_schema():
     assert progress["offline_mvp_candidate_ready"] is True
     assert progress["real_pilot_authorization_gate_ready"] is True
     assert progress["local_real_pilot_dry_run_ready"] is True
+    assert progress["real_pilot_preauth_packet_ready"] is True
     assert progress["real_private_source_access_blocked"] is True
     assert progress["live_writelab_blocked"] is True
     assert progress["final_acceptance_not_claimed"] is True

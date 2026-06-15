@@ -36,6 +36,7 @@ Real pilot progress fields included in the report:
 - `real_pilot_progress.offline_mvp_candidate_ready = true`
 - `real_pilot_progress.real_pilot_authorization_gate_ready = true`
 - `real_pilot_progress.local_real_pilot_dry_run_ready = true`
+- `real_pilot_progress.real_pilot_preauth_packet_ready = true`
 - `real_pilot_progress.real_private_source_access_blocked = true`
 - `real_pilot_progress.live_writelab_blocked = true`
 - `real_pilot_progress.final_acceptance_not_claimed = true`
@@ -92,6 +93,7 @@ Out of scope for this phase:
 | WriteLab adapter offline fixtures | `tests/test_writelab_adapter.py` |
 | WriteLab client mock transport and authorization | `tests/test_writelab_client.py` |
 | Local real pilot dry-run gate | `tests/test_paper_real_pilot_local_dry_run.py` |
+| Real pilot preauthorization packet | `tests/test_paper_real_pilot_preauth_packet.py` |
 
 ## Business Acceptance Boundaries
 

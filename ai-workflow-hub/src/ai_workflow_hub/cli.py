@@ -2905,6 +2905,12 @@ _PAPER_BUSINESS_EVIDENCE_MATRIX = [
         "evidence": ["tests/test_paper_real_pilot_local_dry_run.py"],
         "validation_kind": "synthetic_offline",
     },
+    {
+        "capability": "real_pilot_preauth_packet",
+        "command": "paper real-pilot-preauth",
+        "evidence": ["tests/test_paper_real_pilot_preauth_packet.py"],
+        "validation_kind": "synthetic_offline",
+    },
 ]
 
 _PAPER_BUSINESS_SD07_GATE = {
@@ -2933,6 +2939,7 @@ _PAPER_REAL_PILOT_PROGRESS = {
     "offline_mvp_candidate_ready": True,
     "real_pilot_authorization_gate_ready": True,
     "local_real_pilot_dry_run_ready": True,
+    "real_pilot_preauth_packet_ready": True,
     "real_private_source_access_blocked": True,
     "live_writelab_blocked": True,
     "final_acceptance_not_claimed": True,
@@ -3051,6 +3058,27 @@ def paper_real_pilot_dry_run(
             encoding="utf-8",
         )
     _emit_json(report)
+
+@paper_app.command("real-pilot-preauth")
+def paper_real_pilot_preauth(
+    output: Optional[Path] = typer.Option(
+        None, "--output", "-o", help="Optional path to write JSON packet",
+    ),
+):
+    """Emit a local-only real pilot preauthorization packet."""
+    init_env()
+    from ai_workflow_hub.context_layer.adapters.paper_real_pilot_preauth import (
+        build_preauth_packet,
+    )
+
+    packet = build_preauth_packet()
+    if output is not None:
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text(
+            json.dumps(packet, indent=2, ensure_ascii=False),
+            encoding="utf-8",
+        )
+    _emit_json(packet)
 
 @paper_app.command("create")
 def paper_create(
