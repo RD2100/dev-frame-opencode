@@ -6,6 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import jsonschema
+import pytest
 from typer.testing import CliRunner
 
 from ai_workflow_hub.cli import app
@@ -138,6 +139,21 @@ def test_human_authorization_decision_schema_valid_and_metadata_only():
     assert decision["approved_operations"] == ["real_zotero_metadata"]
     assert decision["real_pilot_execution_started"] is False
     assert decision["final_acceptance_claimed"] is False
+
+
+def test_human_authorization_decision_runtime_authorization_is_closed_shape():
+    decision = build_human_runtime_authorization_decision(
+        generated_at="2026-06-15T00:00:00+00:00",
+    )
+    schema = load_decision_schema()
+    jsonschema.validate(instance=decision, schema=schema)
+
+    raw_payload = json.loads(json.dumps(decision))
+    raw_payload["runtime_authorization"]["paragraph_text"] = (
+        "Raw paper text must not be accepted in RuntimeAuthorization decisions"
+    )
+    with pytest.raises(jsonschema.ValidationError):
+        jsonschema.validate(instance=raw_payload, schema=schema)
 
 
 def test_human_authorization_decision_runtime_authorization_passes_gate():

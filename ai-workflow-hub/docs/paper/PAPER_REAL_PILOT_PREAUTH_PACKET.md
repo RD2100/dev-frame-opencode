@@ -89,6 +89,9 @@ It still keeps all non-Zotero resources blocked and does not start the pilot:
 - `runtime_authorization.real_paper_excerpt_allowed = false`
 - `runtime_authorization.live_writelab_allowed = false`
 - `runtime_authorization.external_runtime_allowed = false`
+- `runtime_authorization` is a closed metadata-only shape; raw payload fields
+  such as `paragraph_text`, `pdf_text`, attachment paths, or WriteLab payloads
+  are invalid in the human authorization decision packet.
 
 ## Pilot Scenario Matrix
 
