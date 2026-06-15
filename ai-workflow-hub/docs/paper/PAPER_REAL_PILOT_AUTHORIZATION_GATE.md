@@ -128,6 +128,17 @@ Supported fixture scenarios:
 - `unverified-citation`
 - `final-acceptance-blocked`
 
+The local dry-run report now records the matching agent-acceptance rule
+evidence:
+
+- task: `AGENT_ACCEPTANCE_PAPER_REAL_PILOT_RULES_A1`
+- commit: `fcb5ea837f99614e233622e3cd8e91c8f05327ff`
+- verdict: `accepted_with_limitations`
+
+This only satisfies the local governance-rule dependency for fixture dry-runs.
+It does not grant RuntimeAuthorization and does not allow real Zotero,
+Obsidian, PDF, private RAG, or live WriteLab access.
+
 Preauthorization packet CLI:
 
 ```powershell
@@ -158,6 +169,7 @@ This gate does not mean:
 - real paper pilot has started
 - final governance acceptance has been reached
 - a preauthorization packet has been approved by a human
+- agent-acceptance rule readiness authorizes real resource access
 
 ## Agent-Acceptance Rule Request
 

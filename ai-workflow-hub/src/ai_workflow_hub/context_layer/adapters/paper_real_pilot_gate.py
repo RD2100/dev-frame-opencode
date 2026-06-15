@@ -68,6 +68,19 @@ HUMAN_REQUIRED = "HUMAN_REQUIRED"
 NEEDS_SOURCE_VERIFICATION = "NEEDS_VERIFICATION"
 PASS_LOCAL_DRY_RUN = "PASS_LOCAL_DRY_RUN"
 
+AGENT_ACCEPTANCE_RULES_READY = {
+    "module": "agent-acceptance",
+    "task_spec": "AGENT_ACCEPTANCE_PAPER_REAL_PILOT_RULES_A1",
+    "commit": "fcb5ea837f99614e233622e3cd8e91c8f05327ff",
+    "verdict": "accepted_with_limitations",
+    "rules_ready": True,
+    "rework_required": False,
+    "parent_pin_required": False,
+    "runtime_authorization_required_for_local_rules": False,
+    "real_resource_authorization_granted": False,
+    "evidence_artifact": "evidence-agent-acceptance-paper-real-pilot-rules-a1.zip",
+}
+
 
 def _utc_now() -> datetime:
     return datetime.now(timezone.utc)
@@ -553,11 +566,13 @@ def build_local_dry_run_report(
     *,
     scenario: str = "metadata-only-pass",
     generated_at: str | None = None,
+    agent_acceptance_rules: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Build a local-only real-pilot dry-run report."""
     request = _fixture_request_for_scenario(scenario)
     gate_result = evaluate_real_pilot_request(request)
     dry_run_status = PASS_LOCAL_DRY_RUN if gate_result["status"] == PASS else gate_result["status"]
+    rules = dict(agent_acceptance_rules or AGENT_ACCEPTANCE_RULES_READY)
     return {
         "profile": "paper_real_pilot_local_dry_run",
         "schema_version": "1.0",
@@ -583,11 +598,14 @@ def build_local_dry_run_report(
             "local_dry_run_is_final_acceptance": False,
             "real_pilot_ready": False,
         },
+        "agent_acceptance_rules": rules,
         "agent_acceptance_rule_required_before_real_pilot": True,
         "schema_interface_dependency": {
             "local_contract_ready": True,
+            "agent_acceptance_rules_synced_for_local_dry_run": rules.get("rules_ready") is True,
             "cross_module_sync_required_before_real_pilot": True,
             "cross_module_blocker_for_local_dry_run": False,
+            "real_resource_authorization_required": True,
         },
         "known_gaps": [
             "No real Zotero private library access.",
@@ -595,5 +613,6 @@ def build_local_dry_run_report(
             "No real PDF or paper full text read.",
             "No live WriteLab call.",
             "Local fixture authorization cannot be used for real resources.",
+            "Agent-acceptance rules are local governance evidence, not RuntimeAuthorization.",
         ],
     }

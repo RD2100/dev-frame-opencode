@@ -103,6 +103,8 @@
         "real_pilot_authorization_gate_ready",
         "local_real_pilot_dry_run_ready",
         "real_pilot_preauth_packet_ready",
+        "agent_acceptance_paper_real_pilot_rules_ready",
+        "local_only_dry_run_after_agent_acceptance_ready",
         "real_private_source_access_blocked",
         "live_writelab_blocked",
         "final_acceptance_not_claimed",
@@ -113,6 +115,14 @@
         "real_pilot_authorization_gate_ready": {"type": "boolean", "const": true},
         "local_real_pilot_dry_run_ready": {"type": "boolean", "const": true},
         "real_pilot_preauth_packet_ready": {"type": "boolean", "const": true},
+        "agent_acceptance_paper_real_pilot_rules_ready": {
+          "type": "boolean",
+          "const": true
+        },
+        "local_only_dry_run_after_agent_acceptance_ready": {
+          "type": "boolean",
+          "const": true
+        },
         "real_private_source_access_blocked": {"type": "boolean", "const": true},
         "live_writelab_blocked": {"type": "boolean", "const": true},
         "final_acceptance_not_claimed": {"type": "boolean", "const": true},

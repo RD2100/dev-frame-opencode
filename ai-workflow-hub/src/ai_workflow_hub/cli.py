@@ -2940,6 +2940,8 @@ _PAPER_REAL_PILOT_PROGRESS = {
     "real_pilot_authorization_gate_ready": True,
     "local_real_pilot_dry_run_ready": True,
     "real_pilot_preauth_packet_ready": True,
+    "agent_acceptance_paper_real_pilot_rules_ready": True,
+    "local_only_dry_run_after_agent_acceptance_ready": True,
     "real_private_source_access_blocked": True,
     "live_writelab_blocked": True,
     "final_acceptance_not_claimed": True,
@@ -3000,6 +3002,7 @@ def _build_paper_business_validation_report(
             "No live OpenCode, daemon worker, ChatGPT/CDP, or cloud execution.",
             "This report is candidate evidence and cannot claim final acceptance.",
             "Real Zotero library and real Obsidian vault access require future authorization.",
+            "Agent-acceptance paper real pilot rules are ready but do not authorize real resources.",
         ],
     }
 

@@ -37,6 +37,8 @@ Real pilot progress fields included in the report:
 - `real_pilot_progress.real_pilot_authorization_gate_ready = true`
 - `real_pilot_progress.local_real_pilot_dry_run_ready = true`
 - `real_pilot_progress.real_pilot_preauth_packet_ready = true`
+- `real_pilot_progress.agent_acceptance_paper_real_pilot_rules_ready = true`
+- `real_pilot_progress.local_only_dry_run_after_agent_acceptance_ready = true`
 - `real_pilot_progress.real_private_source_access_blocked = true`
 - `real_pilot_progress.live_writelab_blocked = true`
 - `real_pilot_progress.final_acceptance_not_claimed = true`
@@ -66,10 +68,9 @@ Out of scope for this phase:
 - Live WriteLab calls.
 - Live OpenCode, ChatGPT/CDP, daemon worker, or cloud runs.
 - Final acceptance of a real paper result.
-- Real pilot execution. The next local-only step is
-  `REAL_PILOT_AUTHORIZATION_GATE_A1`, which defines RuntimeAuthorization,
-  redaction policy, and EvidenceManifest contracts before real resources can be
-  considered.
+- Real pilot execution. RuntimeAuthorization, preauthorization packet, and
+  agent-acceptance paper real pilot rules now support local-only dry-run
+  evidence, but real resources still require a fresh human authorization gate.
 
 ## Evidence Matrix
 
@@ -94,6 +95,7 @@ Out of scope for this phase:
 | WriteLab client mock transport and authorization | `tests/test_writelab_client.py` |
 | Local real pilot dry-run gate | `tests/test_paper_real_pilot_local_dry_run.py` |
 | Real pilot preauthorization packet | `tests/test_paper_real_pilot_preauth_packet.py` |
+| Agent-acceptance paper real pilot rules dependency | `real_pilot_progress.agent_acceptance_paper_real_pilot_rules_ready = true` |
 
 ## Business Acceptance Boundaries
 
@@ -112,6 +114,8 @@ separately satisfied:
   not from workflow status, test summary, ZIP validation, or reviewer pack text.
 - SD-07 live readiness requires a dedicated pilot TaskSpec before live WriteLab
   or real paper-content dispatch.
+- Agent-acceptance rule readiness is governance evidence only; it does not
+  authorize real Zotero, Obsidian, PDF, private RAG, or live WriteLab access.
 
 `human_required`, `blocked`, `failed`, `completed`, and
 `accepted_with_limitation` are not final acceptance.

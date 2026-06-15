@@ -32,7 +32,24 @@ def test_local_dry_run_default_report_is_schema_valid_and_non_final():
     assert report["privacy_boundary"]["live_writelab_called"] is False
     assert report["final_acceptance_boundary"]["final_acceptance_claimed"] is False
     assert report["final_acceptance_boundary"]["real_pilot_ready"] is False
+    assert report["agent_acceptance_rules"]["module"] == "agent-acceptance"
+    assert (
+        report["agent_acceptance_rules"]["task_spec"]
+        == "AGENT_ACCEPTANCE_PAPER_REAL_PILOT_RULES_A1"
+    )
+    assert report["agent_acceptance_rules"]["rules_ready"] is True
+    assert report["agent_acceptance_rules"]["real_resource_authorization_granted"] is False
     assert report["agent_acceptance_rule_required_before_real_pilot"] is True
+    assert (
+        report["schema_interface_dependency"][
+            "agent_acceptance_rules_synced_for_local_dry_run"
+        ]
+        is True
+    )
+    assert (
+        report["schema_interface_dependency"]["real_resource_authorization_required"]
+        is True
+    )
 
 
 def test_local_dry_run_cli_emits_schema_valid_json():
@@ -48,6 +65,8 @@ def test_local_dry_run_cli_emits_schema_valid_json():
     jsonschema.validate(instance=report, schema=load_schema())
     assert report["validation_mode"] == "local_fixture_only"
     assert report["dry_run_status"] == "PASS_LOCAL_DRY_RUN"
+    assert report["agent_acceptance_rules"]["rules_ready"] is True
+    assert report["agent_acceptance_rules"]["real_resource_authorization_granted"] is False
 
 
 def test_local_dry_run_cli_can_write_artifact(tmp_path):
@@ -73,6 +92,7 @@ def test_local_dry_run_missing_authorization_fails_closed():
     assert report["dry_run_status"] == "BLOCKED"
     assert "real_zotero_requested_without_authorization" in report["gate_result"]["reasons"]
     assert report["privacy_boundary"]["real_zotero_accessed"] is False
+    assert report["agent_acceptance_rules"]["rules_ready"] is True
 
 
 def test_local_dry_run_live_writelab_remains_blocked():
