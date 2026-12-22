@@ -71,3 +71,10 @@ See [tool-policy.md](docs/agent-runtime/tool-policy.md).
 - Git: git@github.com:RD2100/dev-frame-opencode.git | Platform: Both
 
 > Generated from `templates/runtime-bootstrap/AGENTS.template.md`. Re-run bootstrap.ps1 -Force to regenerate.
+
+## 入口、时间线与资料索引（2026-12-22 加）
+
+- 先读 `README.md` 顶部：定位、现在、入口。
+- 来龙去脉读 `docs/时间线.md`；要原始证据查 `docs/资料索引.md`。
+- 发布、重大 bug / 安全修复、关键决策、范围变化之后：在 `docs/时间线.md` 追加一行（日期 / 做了什么 / 为什么 / 结果 / 证据），并改 `README.md` 的「现在」。
+- 旧文档被取代时，在开头加一行「历史资料，以 README/时间线为准」，原文不删。
